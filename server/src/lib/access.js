@@ -1,5 +1,6 @@
 import { prisma } from './prisma.js';
 import { AppError } from './AppError.js';
+import { todayIST } from './time.js';
 
 // Ownership checks used by every "manage" route.
 // An OWNER may only touch their own venues/courts; an ADMIN may touch any.
@@ -25,9 +26,10 @@ export async function getManageableCourt(courtId, user) {
   return court;
 }
 
-// Today's date at 00:00 UTC, matching how Prisma stores @db.Date columns.
+// Today's date in India (IST), as a Date at 00:00 UTC to match @db.Date columns.
+// (Using the UTC date would be wrong between 00:00 and 05:30 IST.)
 export function today() {
-  return new Date(new Date().toISOString().slice(0, 10));
+  return todayIST();
 }
 
 // Bookings that still matter: not cancelled/expired, and today or later.
