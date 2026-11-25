@@ -1,0 +1,142 @@
+// TurfSpot database schema
+// Money is stored in PAISE (integer) to avoid floating-point errors. ₹800 = 80000.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  PLAYER // books courts
+  OWNER  // lists venues & courts
+  ADMIN  // approves venues, sees everything
+}
+
+enum Sport {
+  FOOTBALL
+  CRICKET
+  BADMINTON
+  TENNIS
+  BASKETBALL
+  PICKLEBALL
+  VOLLEYBALL
+}
+
+enum BookingStatus {
+  PENDING   // slots held, waiting for payment
+  CONFIRMED // paid
+  CANCELLED // cancelled by user/owner
+  EXPIRED   // payment not completed in time, slots released
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  phone        String?
+  passwordHash String
+  role         Role      @default(PLAYER)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  venues   Venue[]
+  bookings Booking[]
+  reviews  Review[]
+}
+
+model Venue {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String
+  description String?
+  city        String
+  address     String
+  images      String[]
+  amenities   String[] // e.g. ["Parking", "Washroom", "Floodlights"]
+  openHour    Int      @default(6)  // 6 = 06:00
+  closeHour   Int      @default(23) // 23 = last slot ends at 23:00
+  isApproved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  courts  Court[]
+  reviews Review[]
+
+  @@index([city])
+}
+
+model Court {
+  id           String   @id @default(cuid())
+  venueId      String
+  name         String   // e.g. "Court 1", "5-a-side Turf A"
+  sport        Sport
+  pricePerHour Int      // in paise
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  venue    Venue         @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+  slots    BookingSlot[]
+
+  @@index([venueId])
+}
+
+model Booking {
+  id                String        @id @default(cuid())
+  userId            String
+  courtId           String
+  date              DateTime      @db.Date
+  startHour         Int
+  endHour           Int           // exclusive: 18 -> 20 means 6pm to 8pm (2 hours)
+  totalAmount       Int           // in paise
+  status            BookingStatus @default(PENDING)
+  expiresAt         DateTime?     // PENDING bookings expire if unpaid
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  court Court         @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  slots BookingSlot[]
+
+  @@index([userId])
+  @@index([courtId, date])
+}
+
+// One row per booked hour. The UNIQUE constraint on (courtId, date, hour)
+// makes double booking impossible at the DATABASE level - even if two users
+// click "Book" at the exact same millisecond, only one insert can succeed.
+// Rows are deleted when a booking is cancelled or expires, freeing the slot.
+model BookingSlot {
+  id        String   @id @default(cuid())
+  bookingId String
+  courtId   String
+  date      DateTime @db.Date
+  hour      Int
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  court   Court   @relation(fields: [courtId], references: [id], onDelete: Cascade)
+
+  @@unique([courtId, date, hour])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  venueId   String
+  rating    Int      // 1-5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, venueId]) // one review per user per venue
+}
