@@ -13,7 +13,17 @@ const envSchema = z.object({
   CLIENT_URL: z.string().url().default('http://localhost:5173'),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
-});
+})
+  // Empty lines like "RAZORPAY_KEY_ID=" count as not set
+  .transform((e) => ({
+    ...e,
+    RAZORPAY_KEY_ID: e.RAZORPAY_KEY_ID?.trim() || undefined,
+    RAZORPAY_KEY_SECRET: e.RAZORPAY_KEY_SECRET?.trim() || undefined,
+  }))
+  .refine((e) => Boolean(e.RAZORPAY_KEY_ID) === Boolean(e.RAZORPAY_KEY_SECRET), {
+    message: 'Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither (mock payments in development)',
+    path: ['RAZORPAY_KEY_SECRET'],
+  });
 
 const parsed = envSchema.safeParse(process.env);
 

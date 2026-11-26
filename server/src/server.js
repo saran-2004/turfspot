@@ -1,6 +1,8 @@
 import app from './app.js';
 import { env } from './lib/env.js';
 import { prisma } from './lib/prisma.js';
+import { paymentMode } from './lib/razorpay.js';
+import { startBookingJobs } from './jobs/bookingJobs.js';
 
 async function start() {
   // Fail fast if the database is unreachable
@@ -9,11 +11,15 @@ async function start() {
 
   const server = app.listen(env.PORT, () => {
     console.log(`🚀 TurfSpot API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+    console.log(`💳 Payments: ${paymentMode} mode`);
   });
+
+  const stopJobs = startBookingJobs();
 
   // Graceful shutdown (Render sends SIGTERM on redeploy)
   const shutdown = async (signal) => {
     console.log(`${signal} received, shutting down...`);
+    stopJobs();
     server.close(async () => {
       await prisma.$disconnect();
       process.exit(0);

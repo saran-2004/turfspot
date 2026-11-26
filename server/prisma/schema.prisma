@@ -99,6 +99,10 @@ model Booking {
   expiresAt         DateTime?     // PENDING bookings expire if unpaid
   razorpayOrderId   String?       @unique
   razorpayPaymentId String?
+  paidAt            DateTime?     // when the payment was verified
+  cancelledAt       DateTime?
+  refundAmount      Int?          // paise; set when a refund is owed (cancel or late payment)
+  razorpayRefundId  String?       // set once Razorpay accepts the refund; null + refundAmount = retry pending
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TurfSpot – payment test (dev only)</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 32px auto; padding: 0 16px; color: #1a1a1a; }
+    h1 { font-size: 20px; } h2 { font-size: 16px; margin-top: 28px; }
+    .note { background: #fff7d6; border: 1px solid #e8d48a; padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+    label { display: block; font-size: 13px; margin: 10px 0 4px; }
+    input { width: 100%; padding: 8px; font-size: 14px; box-sizing: border-box; }
+    button { margin-top: 12px; padding: 9px 16px; font-size: 14px; cursor: pointer; }
+    pre { background: #f4f4f4; padding: 12px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>TurfSpot payment test page</h1>
+  <p class="note">Development only. Create a booking in Thunder Client first, then pay for it here.
+    In <b>mock</b> mode the payment is simulated; with Razorpay test keys the real test Checkout opens.</p>
+
+  <h2>1. Log in as the player</h2>
+  <label for="email">Email</label>
+  <input id="email" value="player@test.com" />
+  <label for="password">Password</label>
+  <input id="password" type="password" />
+  <button id="loginBtn">Log in</button>
+
+  <h2>2. Pay for a booking</h2>
+  <label for="bookingId">Booking id (from POST /api/bookings)</label>
+  <input id="bookingId" placeholder="e.g. cmwx..." />
+  <button id="payBtn">Pay</button>
+
+  <h2>Result</h2>
+  <pre id="out">Nothing yet.</pre>
+
+  <script>
+    const out = document.getElementById('out');
+    const show = (label, data) => { out.textContent = label + '\n\n' + JSON.stringify(data, null, 2); };
+
+    async function api(path, body) {
+      const res = await fetch('/api' + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body ?? {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      return { status: res.status, data };
+    }
+
+    document.getElementById('loginBtn').onclick = async () => {
+      const { status, data } = await api('/auth/login', {
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value,
+      });
+      show(`Login: ${status}`, data);
+    };
+
+    async function verify(paymentResponse) {
+      const { status, data } = await api('/payments/verify', paymentResponse);
+      show(`Verify: ${status}`, data);
+    }
+
+    document.getElementById('payBtn').onclick = async () => {
+      const bookingId = document.getElementById('bookingId').value.trim();
+      const { status, data } = await api('/payments/order', { bookingId });
+      if (status !== 200) return show(`Create order: ${status}`, data);
+
+      if (data.mode === 'mock') {
+        // Mock mode: ask the server to play Razorpay, then verify like the real flow
+        const pay = await api('/payments/mock-pay', { orderId: data.order.id });
+        if (pay.status !== 200) return show(`Mock pay: ${pay.status}`, pay.data);
+        return verify({
+          razorpay_order_id: pay.data.razorpay_order_id,
+          razorpay_payment_id: pay.data.razorpay_payment_id,
+          razorpay_signature: pay.data.razorpay_signature,
+        });
+      }
+
+      // Real Razorpay test Checkout
+      const rzp = new Razorpay({
+        key: data.keyId,
+        order_id: data.order.id,
+        amount: data.order.amount,
+        currency: data.order.currency,
+        name: 'TurfSpot',
+        description: 'Court booking',
+        prefill: data.prefill,
+        handler: verify, // Razorpay calls this with order id, payment id and signature
+        modal: { ondismiss: () => show('Checkout closed', { info: 'Payment window closed without paying.' }) },
+      });
+      rzp.on('payment.failed', (r) => show('Payment failed', r.error));
+      rzp.open();
+    };
+  </script>
+</body>
+</html>

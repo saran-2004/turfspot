@@ -6,6 +6,9 @@ import { todayIST, toDateOnly, addDays } from './time.js';
 export const HOLD_MINUTES = 10; // how long a PENDING booking holds its slots while the player pays
 export const MAX_DAYS_AHEAD = 30; // players can book today up to 30 days ahead
 export const MAX_HOURS_PER_BOOKING = 4;
+// Refund policy: players can cancel a PAID booking (full refund) only if it
+// starts at least this many hours from now. Owners/admins can always cancel (full refund).
+export const PLAYER_CANCEL_CUTOFF_HOURS = 6;
 
 export const ACTIVE_STATUSES = ['PENDING', 'CONFIRMED'];
 

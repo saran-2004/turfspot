@@ -4,13 +4,16 @@ import { AppError } from '../lib/AppError.js';
 import {
   HOLD_MINUTES,
   ACTIVE_STATUSES,
+  PLAYER_CANCEL_CUTOFF_HOURS,
   checkBookingWindow,
   releaseExpiredHolds,
 } from '../lib/booking.js';
-import { hasStarted, hourLabel, todayIST, toDateOnly, formatDate } from '../lib/time.js';
+import { hasStarted, slotStartTime, hourLabel, todayIST, formatDate } from '../lib/time.js';
+import { issueRefund } from '../lib/payment.js';
 
 // What we include when returning a booking: the court and its venue.
-const bookingInclude = {
+// (Also used by the payment controller.)
+export const bookingInclude = {
   court: {
     select: {
       id: true,
@@ -22,7 +25,7 @@ const bookingInclude = {
 };
 
 // Clean booking shape for responses: adds readable times and hides ownerId.
-function toBookingResponse(booking) {
+export function toBookingResponse(booking) {
   const { ownerId, ...venue } = booking.court.venue; // eslint-disable-line no-unused-vars
   return {
     ...booking,
@@ -229,11 +232,31 @@ export async function getBooking(req, res) {
   });
 }
 
-// Players can cancel until the slot starts; the venue owner and admins any time.
+// Cancel rules (refund policy A):
+// - Owner/admin: any active booking, any time. Paid bookings get a full refund.
+// - Player, unpaid (PENDING): any time before it starts (no money involved).
+// - Player, paid (CONFIRMED): only 6+ hours before the start, full refund.
+// Returns null if allowed, or the reason it isn't.
+function cancelBlockReason(booking, isPlayer, isManager) {
+  if (!ACTIVE_STATUSES.includes(booking.status)) {
+    return `This booking is already ${booking.status.toLowerCase()}`;
+  }
+  if (isManager) return null;
+  if (!isPlayer) return 'You cannot cancel this booking';
+  if (hasStarted(booking.date, booking.startHour)) {
+    return 'This booking has already started and can no longer be cancelled';
+  }
+  if (booking.status === 'CONFIRMED') {
+    const hoursLeft = (slotStartTime(booking.date, booking.startHour) - Date.now()) / 3_600_000;
+    if (hoursLeft < PLAYER_CANCEL_CUTOFF_HOURS) {
+      return `Paid bookings can only be cancelled at least ${PLAYER_CANCEL_CUTOFF_HOURS} hours before the start time`;
+    }
+  }
+  return null;
+}
+
 function canCancel(booking, isPlayer, isManager) {
-  if (!ACTIVE_STATUSES.includes(booking.status)) return false;
-  if (isManager) return true;
-  return isPlayer && !hasStarted(booking.date, booking.startHour);
+  return cancelBlockReason(booking, isPlayer, isManager) === null;
 }
 
 // PATCH /api/bookings/:id/cancel
@@ -243,30 +266,44 @@ export async function cancelBooking(req, res) {
 
   const { booking, isPlayer, isManager } = await getBookingForUser(id, req.user);
 
-  if (!ACTIVE_STATUSES.includes(booking.status)) {
-    throw new AppError(409, `This booking is already ${booking.status.toLowerCase()}`);
-  }
-  if (!canCancel(booking, isPlayer, isManager)) {
-    throw new AppError(400, 'This booking has already started and can no longer be cancelled');
+  const reason = cancelBlockReason(booking, isPlayer, isManager);
+  if (reason) {
+    throw new AppError(ACTIVE_STATUSES.includes(booking.status) ? 400 : 409, reason);
   }
 
-  // Cancel and free the slots together. The status filter means that if two
-  // cancel requests race, only the first one changes anything.
+  const wasPaid = booking.status === 'CONFIRMED';
+
+  // Cancel and free the slots in one transaction.
+  // - "status: booking.status" means: only if nothing changed since we read it.
+  //   (If a payment confirmed it a moment ago, we stop instead of cancelling a
+  //   paid booking without a refund.) Two racing cancels: only one wins.
+  // - Slots are deleted only if the booking really is CANCELLED now.
   const [updated] = await prisma.$transaction([
     prisma.booking.updateMany({
-      where: { id, status: { in: ACTIVE_STATUSES } },
-      data: { status: 'CANCELLED' },
+      where: { id, status: booking.status },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+        ...(wasPaid && { refundAmount: booking.totalAmount }),
+      },
     }),
-    prisma.bookingSlot.deleteMany({ where: { bookingId: id } }),
+    prisma.bookingSlot.deleteMany({ where: { bookingId: id, booking: { status: 'CANCELLED' } } }),
   ]);
-  if (updated.count === 0) throw new AppError(409, 'This booking was already cancelled');
+  if (updated.count === 0) {
+    throw new AppError(409, 'This booking just changed (paid or cancelled). Please refresh and try again.');
+  }
 
-  // TODO Step 4: if booking.status was CONFIRMED, start a Razorpay refund here.
+  // Refund AFTER the DB update. If Razorpay is down, the booking stays cancelled
+  // and the background job retries the refund, so the player never loses money.
+  let message = 'Booking cancelled and slots released';
+  if (wasPaid) {
+    const refunded = await issueRefund(id);
+    const rupees = (booking.totalAmount / 100).toLocaleString('en-IN');
+    message += refunded
+      ? `. Refund of ₹${rupees} started (usually 5-7 working days).`
+      : `. Refund of ₹${rupees} will be retried automatically.`;
+  }
+
   const fresh = await prisma.booking.findUnique({ where: { id }, include: bookingInclude });
-
-  res.json({
-    success: true,
-    message: 'Booking cancelled and slots released',
-    booking: toBookingResponse(fresh),
-  });
+  res.json({ success: true, message, booking: toBookingResponse(fresh) });
 }
