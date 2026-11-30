@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { useCurrentUser, useRegister } from '../hooks/useAuth.js';
+import { homeFor, useCurrentUser, useRegister } from '../hooks/useAuth.js';
 import AuthCard from '../components/AuthCard.jsx';
 import { Alert, Button, TextField } from '../components/ui.jsx';
 
@@ -17,8 +17,9 @@ export default function RegisterPage() {
   // "List your venue" links pass state.role = 'OWNER' to preselect the owner account type
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: location.state?.role === 'OWNER' ? 'OWNER' : 'PLAYER' });
 
-  const redirectTo = location.state?.from ?? '/';
-  if (user && !register.isPending) return <Navigate to={redirectTo} replace />;
+  // Where to go next: the page that sent us here, else the role's start page
+  const from = location.state?.from;
+  if (user && !register.isPending) return <Navigate to={from ?? homeFor(user)} replace />;
 
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
@@ -28,7 +29,7 @@ export default function RegisterPage() {
     const { phone, ...rest } = form;
     const body = phone.trim() ? { ...rest, phone: phone.trim() } : rest;
     // Registering also logs you in (the server sets the cookie)
-    register.mutate(body, { onSuccess: () => navigate(redirectTo, { replace: true }) });
+    register.mutate(body, { onSuccess: (data) => navigate(from ?? homeFor(data.user), { replace: true }) });
   };
 
   // The server validates everything (one set of rules, in one place) and

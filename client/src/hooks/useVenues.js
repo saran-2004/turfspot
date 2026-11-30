@@ -45,10 +45,11 @@ export function useCities() {
   });
 }
 
-// GET /api/venues/:id
+// GET /api/venues/:id  (no id = nothing to load, e.g. the "new venue" form)
 export function useVenue(id) {
   return useQuery({
     queryKey: ['venue', id],
     queryFn: async () => (await api.get(`/venues/${id}`)).venue,
+    enabled: Boolean(id),
   });
 }

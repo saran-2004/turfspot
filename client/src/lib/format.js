@@ -11,6 +11,9 @@ export function formatRupees(paise) {
   return rupees.format(paise / 100);
 }
 
+// plural(1, 'booking') -> "1 booking", plural(3, 'booking') -> "3 bookings"
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 // 6 -> "6 AM", 13 -> "1 PM", 0/24 -> "12 AM"
 export function formatHour(hour) {
   const h = hour % 24;

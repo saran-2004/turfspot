@@ -10,6 +10,7 @@ import {
 } from '../lib/booking.js';
 import { hasStarted, slotStartTime, hourLabel, todayIST, formatDate } from '../lib/time.js';
 import { issueRefund } from '../lib/payment.js';
+import { bookingListFilter, bookingOrder } from '../lib/stats.js';
 
 // What we include when returning a booking: the court and its venue.
 // (Also used by the payment controller.)
@@ -184,27 +185,17 @@ export async function listMyBookings(req, res) {
 
   await releaseExpiredHolds({ userId: req.user.id });
 
-  const today = todayIST();
+  // Upcoming without a status = only bookings that will be played (see lib/stats.js)
   const where = {
     userId: req.user.id,
-    // "Upcoming" means games the player will play: only active bookings,
-    // unless a status was asked for (then cancelled/expired ones can be listed too).
-    ...(status ? { status } : when === 'upcoming' && { status: { in: ACTIVE_STATUSES } }),
-    ...(when === 'upcoming' && { date: { gte: today } }),
-    ...(when === 'past' && { date: { lt: today } }),
+    ...bookingListFilter({ status, when }, todayIST(), ACTIVE_STATUSES),
   };
-
-  // Upcoming: soonest first. Otherwise: newest first.
-  const orderBy =
-    when === 'upcoming'
-      ? [{ date: 'asc' }, { startHour: 'asc' }]
-      : [{ date: 'desc' }, { startHour: 'desc' }];
 
   const [total, bookings] = await prisma.$transaction([
     prisma.booking.count({ where }),
     prisma.booking.findMany({
       where,
-      orderBy,
+      orderBy: bookingOrder(when),
       skip: (page - 1) * limit,
       take: limit,
       include: bookingInclude,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import { useCurrentUser, useLogin } from '../hooks/useAuth.js';
+import { homeFor, useCurrentUser, useLogin } from '../hooks/useAuth.js';
 import AuthCard from '../components/AuthCard.jsx';
 import { Alert, Button, TextField } from '../components/ui.jsx';
 
@@ -12,16 +12,17 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' });
 
   // Where to go after logging in: the page that sent us here, or home.
-  const redirectTo = location.state?.from ?? '/';
+  // Where to go next: the page that sent us here, else the role's start page
+  const from = location.state?.from;
 
   // Already logged in (e.g. opened /login by hand)? Nothing to do here.
-  if (user && !login.isPending) return <Navigate to={redirectTo} replace />;
+  if (user && !login.isPending) return <Navigate to={from ?? homeFor(user)} replace />;
 
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    login.mutate(form, { onSuccess: () => navigate(redirectTo, { replace: true }) });
+    login.mutate(form, { onSuccess: (data) => navigate(from ?? homeFor(data.user), { replace: true }) });
   };
 
   const fieldErrors = login.error?.fieldErrors ?? {};

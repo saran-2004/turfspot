@@ -1,4 +1,4 @@
-// End-to-end smoke test for bookings + payments (Steps 3-4).
+// End-to-end smoke test for bookings + payments (Steps 3-4) and the owner/admin dashboards (Step 6).
 //
 // How to run:
 //   1. Start the API in one terminal:   npm run dev
@@ -25,6 +25,11 @@ const PLAYER = {
 const OWNER = {
   email: process.env.TEST_OWNER_EMAIL ?? 'owner@test.com',
   password: process.env.TEST_OWNER_PASSWORD ?? 'test1234',
+};
+// Created with: npm run create:admin
+const ADMIN = {
+  email: process.env.TEST_ADMIN_EMAIL ?? 'admin@test.com',
+  password: process.env.TEST_ADMIN_PASSWORD ?? 'test1234',
 };
 
 // ---------- tiny test helpers ----------
@@ -274,6 +279,98 @@ async function main() {
 
   const orderExpired = await player('POST', '/payments/order', { bookingId: d.bookingId });
   expectStatus('cannot create an order for an expired booking', orderExpired, 409);
+
+  await dashboards(player, owner, futureDate);
+}
+
+// ---- Part E: owner dashboard + admin panel (Step 6) ----
+async function dashboards(player, owner, futureDate) {
+  section('Part E1: owner dashboard');
+  const guest = makeClient();
+  expectStatus('guest cannot open owner stats', await guest('GET', '/owner/stats'), 401);
+  expectStatus('player cannot open owner stats', await player('GET', '/owner/stats'), 403);
+
+  const before = await owner('GET', '/owner/stats');
+  expectStatus('owner stats', before, 200);
+  check('14 days of earnings', before.data?.earningsByDay?.length === 14, before.data?.earningsByDay?.length);
+  check('lists the test venue', before.data?.venues?.some((v) => v.id === VENUE_ID));
+
+  const range = await findFreeHours(player, futureDate, 1);
+  if (!check('found a free hour for the dashboard test', Boolean(range))) return;
+  const e = await bookAndGetPayment(player, futureDate, range);
+  expectStatus('verify payment', await player('POST', '/payments/verify', verifyBody(e.payment)), 200);
+
+  const after = await owner('GET', '/owner/stats');
+  check(
+    'earnings this month went up by the price',
+    after.data?.stats?.earningsThisMonth - before.data?.stats?.earningsThisMonth === range.price,
+    [before.data?.stats?.earningsThisMonth, after.data?.stats?.earningsThisMonth]
+  );
+  check('upcoming bookings went up by 1', after.data?.stats?.upcomingBookings - before.data?.stats?.upcomingBookings === 1);
+  const todayKey = formatDate(todayIST());
+  const todayBar = (r) => r.data?.earningsByDay?.find((d) => d.date === todayKey)?.amount ?? 0;
+  check("today's bar in the chart includes it", todayBar(after) - todayBar(before) === range.price);
+
+  const list = await owner('GET', `/owner/bookings?venueId=${VENUE_ID}&date=${futureDate}&when=upcoming`);
+  expectStatus('owner bookings filtered by venue + date', list, 200);
+  const row = list.data?.bookings?.find((b) => b.id === e.bookingId);
+  check('booking is listed with the player contact', row?.user?.email === PLAYER.email, row?.user);
+  expectStatus('bad venueId', await owner('GET', '/owner/bookings?venueId=nope'), 400);
+
+  const cancel = await owner('PATCH', `/bookings/${e.bookingId}/cancel`);
+  expectStatus('owner cancels the booking (full refund)', cancel, 200);
+  const afterCancel = await owner('GET', '/owner/stats');
+  check(
+    'earnings drop back after the refund',
+    afterCancel.data?.stats?.earningsThisMonth === before.data?.stats?.earningsThisMonth,
+    afterCancel.data?.stats?.earningsThisMonth
+  );
+  const upcoming = await player('GET', '/bookings/mine?when=upcoming&limit=50');
+  check(
+    "player's Upcoming list has no cancelled/expired bookings",
+    upcoming.data?.bookings?.every((b) => ['PENDING', 'CONFIRMED'].includes(b.status))
+  );
+
+  section('Part E2: admin panel');
+  const admin = makeClient();
+  const a = await admin('POST', '/auth/login', ADMIN);
+  if (!expectStatus(`log in as ${ADMIN.email}`, a, 200)) {
+    console.log('  ⏭️  Skipped admin checks: create the admin first with "npm run create:admin".');
+    return;
+  }
+  expectStatus('owner cannot open admin stats', await owner('GET', '/admin/stats'), 403);
+  const stats = await admin('GET', '/admin/stats');
+  expectStatus('admin stats', stats, 200);
+  check('counts users by role', stats.data?.stats?.users?.PLAYER >= 1 && stats.data?.stats?.users?.ADMIN >= 1, stats.data?.stats?.users);
+
+  // Approval flow on a brand-new venue
+  const created = await owner('POST', '/venues', {
+    name: `Smoke Test Venue ${Date.now()}`,
+    city: 'Testville',
+    address: '1 Test Street, Testville',
+    openHour: 6,
+    closeHour: 22,
+  });
+  expectStatus('owner creates a venue', created, 201);
+  const newId = created.data?.venue?.id;
+  const queue = await admin('GET', '/admin/venues?status=pending&limit=50');
+  check('it is in the pending queue', queue.data?.venues?.some((v) => v.id === newId));
+  expectStatus('public cannot see it yet', await guest('GET', `/venues/${newId}`), 404);
+  expectStatus('approval needs a boolean', await admin('PATCH', `/admin/venues/${newId}/approval`, { isApproved: 'yes' }), 400);
+  expectStatus('owner cannot approve', await owner('PATCH', `/admin/venues/${newId}/approval`, { isApproved: true }), 403);
+  expectStatus('admin approves', await admin('PATCH', `/admin/venues/${newId}/approval`, { isApproved: true }), 200);
+  expectStatus('public can see it now', await guest('GET', `/venues/${newId}`), 200);
+  expectStatus('admin hides it again', await admin('PATCH', `/admin/venues/${newId}/approval`, { isApproved: false }), 200);
+  expectStatus('hidden from the public again', await guest('GET', `/venues/${newId}`), 404);
+  expectStatus('owner deletes the test venue', await owner('DELETE', `/venues/${newId}`), 200);
+
+  const bookings = await admin('GET', `/admin/bookings?q=${encodeURIComponent(PLAYER.email)}&limit=5`);
+  expectStatus('admin searches bookings by player email', bookings, 200);
+  check('results belong to that player', bookings.data?.bookings?.length > 0 && bookings.data.bookings.every((b) => b.user.email === PLAYER.email));
+
+  const owners = await admin('GET', '/admin/users?role=owner');
+  expectStatus('admin lists owners', owners, 200);
+  check('only owners, no password hashes', owners.data?.users?.every((u) => u.role === 'OWNER' && !('passwordHash' in u)));
 }
 
 try {

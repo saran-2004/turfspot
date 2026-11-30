@@ -5,12 +5,16 @@ import { Logo } from './ui.jsx';
 
 // Sticky white bar with a hairline border; gains a soft shadow once you scroll.
 
-const LINKS = [
+// Links depend on who is logged in (guests see the player links)
+const COMMON = [
   { to: '/', label: 'Home', end: true },
   { to: '/explore', label: 'Explore venues' },
-  { to: '/#sports', label: 'Sports' },
-  { to: '/bookings', label: 'My bookings' },
 ];
+const LINKS_BY_ROLE = {
+  PLAYER: [...COMMON, { to: '/#sports', label: 'Sports' }, { to: '/bookings', label: 'My bookings' }],
+  OWNER: [...COMMON, { to: '/owner', label: 'Dashboard', end: true }, { to: '/owner/bookings', label: 'Bookings' }],
+  ADMIN: [...COMMON, { to: '/admin', label: 'Admin' }],
+};
 
 const ROLE_LABEL = { PLAYER: 'Player', OWNER: 'Venue owner', ADMIN: 'Admin' };
 
@@ -31,6 +35,7 @@ export default function Navbar() {
   const location = useLocation();
   const scrolled = useScrolled();
   const [menuOpen, setMenuOpen] = useState(false);
+  const LINKS = LINKS_BY_ROLE[user?.role] ?? LINKS_BY_ROLE.PLAYER;
 
   // Close the mobile menu when the page changes
   useEffect(() => setMenuOpen(false), [location.pathname, location.hash]);

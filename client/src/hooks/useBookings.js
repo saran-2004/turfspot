@@ -47,6 +47,8 @@ export function refreshBookingCaches(queryClient) {
   queryClient.invalidateQueries({ queryKey: ['bookings'] });
   queryClient.invalidateQueries({ queryKey: ['availability'] });
   queryClient.invalidateQueries({ queryKey: ['venues'] }); // home/explore show free slots
+  queryClient.invalidateQueries({ queryKey: ['owner'] }); // owner dashboard numbers + lists
+  queryClient.invalidateQueries({ queryKey: ['admin'] });
 }
 
 // POST /api/bookings { courtId, date, startHour, endHour } -> PENDING booking holding the slots

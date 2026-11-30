@@ -6,6 +6,9 @@ import { api } from '../lib/api.js';
 // under the key ['me'], so every component that calls useCurrentUser() shares it.
 const ME_KEY = ['me'];
 
+// Where each role starts after logging in (when no page asked for login)
+export const homeFor = (user) => ({ OWNER: '/owner', ADMIN: '/admin' })[user?.role] ?? '/';
+
 export function useCurrentUser() {
   const query = useQuery({
     queryKey: ME_KEY,
