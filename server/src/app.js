@@ -11,8 +11,9 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 // Keeping them separate lets tests import the app without opening a port.
 const app = express();
 
-// Render sits behind a proxy; needed for correct client IPs (rate limiting) and secure cookies
-app.set('trust proxy', 1);
+// Requests reach us through proxies (Render's, plus Vercel's rewrite in production).
+// Trusting the right number of hops makes req.ip the player's real IP (rate limiting).
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 app.use(helmet());
 app.use(

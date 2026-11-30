@@ -27,6 +27,12 @@ export default function LoginPage() {
 
   const fieldErrors = login.error?.fieldErrors ?? {};
 
+  // Public demo accounts (created by the seed script) so visitors can try the app
+  // without signing up. Shown in development, and in production when
+  // VITE_DEMO_PASSWORD is set on Vercel.
+  const demoPassword = import.meta.env.VITE_DEMO_PASSWORD ?? (import.meta.env.DEV ? 'test1234' : '');
+  const tryDemo = (email) => login.mutate({ email, password: demoPassword }, { onSuccess: (data) => navigate(from ?? homeFor(data.user), { replace: true }) });
+
   return (
     <AuthCard
       title="Welcome back"
@@ -68,6 +74,21 @@ export default function LoginPage() {
           Log in
         </Button>
       </form>
+
+      {demoPassword && (
+        <div className="mt-6 border-t border-line pt-5">
+          <p className="text-center text-sm text-muted">Just looking around? Try a demo account:</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button variant="secondary" disabled={login.isPending} onClick={() => tryDemo('player@test.com')}>
+              Player demo
+            </Button>
+            <Button variant="secondary" disabled={login.isPending} onClick={() => tryDemo('owner@test.com')}>
+              Owner demo
+            </Button>
+          </div>
+          <p className="mt-2 text-center text-xs text-subtle">Payments are simulated. No real money.</p>
+        </div>
+      )}
     </AuthCard>
   );
 }

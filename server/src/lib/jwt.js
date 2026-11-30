@@ -15,12 +15,14 @@ export function verifyToken(token) {
 }
 
 // httpOnly: JavaScript in the browser can't read it (protects against XSS token theft).
-// In production the frontend (Vercel) and backend (Render) are on different domains,
-// so the cookie must be sameSite 'none' + secure to be sent cross-site.
+// secure (production): only sent over HTTPS.
+// sameSite 'lax': the browser doesn't send it on requests started by other sites
+// (CSRF protection). That works because the frontend calls /api on its OWN domain:
+// Vite's proxy in development, a Vercel rewrite to Render in production.
 export const cookieOptions = {
   httpOnly: true,
   secure: isProd,
-  sameSite: isProd ? 'none' : 'lax',
+  sameSite: 'lax',
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days, keep in sync with JWT_EXPIRES_IN
   path: '/',
 };

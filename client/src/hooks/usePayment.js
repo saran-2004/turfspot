@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { refreshBookingCaches } from './useBookings.js';
 
@@ -9,6 +9,17 @@ import { refreshBookingCaches } from './useBookings.js';
 //        mode 'mock' (dev, no keys): POST /api/payments/mock-pay plays the part of Razorpay
 //   3. POST /api/payments/verify {3 fields}   -> the SERVER checks the signature and confirms
 // The browser never decides that a payment succeeded; only step 3 on the server does.
+
+// How payments work on this server: 'mock' (demo, no money), 'razorpay' (real
+// Checkout; test keys = test cards) or 'disabled'. From GET /api/health.
+export function usePaymentMode() {
+  const { data } = useQuery({
+    queryKey: ['health'],
+    queryFn: () => api.get('/health'),
+    staleTime: Infinity,
+  });
+  return data?.payments;
+}
 
 const CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
 

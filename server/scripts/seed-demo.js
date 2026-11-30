@@ -2,16 +2,32 @@
 //
 // Run (in server/):  npm run seed:demo
 //
-// - All venues belong to owner@test.com (register that owner first).
-// - They are created APPROVED so they show up in public search.
+// - Creates the demo accounts if they don't exist yet: owner@test.com (OWNER)
+//   and player@test.com (PLAYER), password DEMO_PASSWORD (default test1234).
+//   These are PUBLIC demo logins (the login page shows them), never real users.
+// - All venues belong to the demo owner and are created APPROVED.
 // - Safe to run again: venues that already exist (same owner + name) are skipped
 //   (they only get the demo photos if they have no images yet).
-// - Development only: refuses to run when NODE_ENV=production.
+// - Production database: only with ALLOW_DEMO_SEED=true (see DEPLOY.md).
 
+import bcrypt from 'bcrypt';
 import { prisma } from '../src/lib/prisma.js';
 import { isProd } from '../src/lib/env.js';
 
 const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL ?? 'owner@test.com';
+const PLAYER_EMAIL = process.env.SEED_PLAYER_EMAIL ?? 'player@test.com';
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'test1234';
+
+// Create the account if missing. Existing accounts are left exactly as they are.
+async function ensureUser(email, name, role) {
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) return existing;
+  const user = await prisma.user.create({
+    data: { email, name, role, passwordHash: await bcrypt.hash(DEMO_PASSWORD, 10) },
+  });
+  console.log(`  👤 created ${role} ${email}`);
+  return user;
+}
 
 // Demo photos: Wikimedia Commons, free licences (credits: client/src/lib/photoCredits.js)
 const PHOTOS = {
@@ -146,12 +162,13 @@ const VENUES = [
 ];
 
 async function main() {
-  if (isProd) throw new Error('seed-demo is for development only');
-
-  const owner = await prisma.user.findUnique({ where: { email: OWNER_EMAIL } });
-  if (!owner || owner.role !== 'OWNER') {
-    throw new Error(`${OWNER_EMAIL} must exist and be an OWNER. Register it first.`);
+  if (isProd && process.env.ALLOW_DEMO_SEED !== 'true') {
+    throw new Error('Refusing to seed in production. Set ALLOW_DEMO_SEED=true if you really mean it.');
   }
+
+  const owner = await ensureUser(OWNER_EMAIL, 'Turf Owner', 'OWNER');
+  await ensureUser(PLAYER_EMAIL, 'Test Player', 'PLAYER');
+  if (owner.role !== 'OWNER') throw new Error(`${OWNER_EMAIL} exists but is not an OWNER.`);
 
   let created = 0;
   let photosAdded = 0;

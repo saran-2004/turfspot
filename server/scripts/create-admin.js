@@ -7,6 +7,7 @@
 //   $env:ADMIN_EMAIL="you@example.com"; $env:ADMIN_PASSWORD="a-strong-password"; npm run create:admin
 //
 // In production ADMIN_EMAIL and ADMIN_PASSWORD must both be set (no defaults).
+// If the account exists and ADMIN_PASSWORD is set, its password is replaced.
 
 import bcrypt from 'bcrypt';
 import { prisma } from '../src/lib/prisma.js';
@@ -27,8 +28,12 @@ if (password.length < 8) {
 
 try {
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    // Keep their password; only change the role
+  if (existing && process.env.ADMIN_PASSWORD) {
+    // A password was given on purpose: make it the new one (e.g. replace the
+    // test password on the live database)
+    await prisma.user.update({ where: { email }, data: { role: 'ADMIN', passwordHash: await bcrypt.hash(password, 10) } });
+    console.log(`✅ ${email} is an ADMIN, password updated.`);
+  } else if (existing) {
     await prisma.user.update({ where: { email }, data: { role: 'ADMIN' } });
     console.log(`✅ ${email} is now an ADMIN (password unchanged).`);
   } else {

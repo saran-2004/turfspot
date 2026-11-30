@@ -1,0 +1,33 @@
+# Render Blueprint for the TurfSpot API (backend).
+# Render reads this file when you create a "Blueprint" from the GitHub repo.
+# Secrets are NOT in this file: "sync: false" means Render asks you for the value.
+services:
+  - type: web
+    name: turfspot-api
+    runtime: node
+    region: singapore # same region as the Neon database (ap-southeast-1)
+    plan: free
+    rootDir: server
+    # --include=dev: the Prisma CLI is a devDependency and NODE_ENV=production would skip it.
+    # migrate deploy applies any new migrations to the production database (uses DIRECT_URL).
+    buildCommand: npm ci --include=dev && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DEMO_PAYMENTS
+        value: "true" # labelled demo payments until Razorpay keys are added
+      - key: TRUST_PROXY_HOPS
+        value: "2" # Vercel rewrite + Render's proxy
+      - key: JWT_SECRET
+        generateValue: true # Render creates a long random secret
+      - key: DATABASE_URL
+        sync: false # Neon POOLED connection string (host contains -pooler)
+      - key: DIRECT_URL
+        sync: false # Neon DIRECT connection string (for migrations)
+      - key: CLIENT_URL
+        sync: false # the Vercel site, e.g. https://turfspot.vercel.app

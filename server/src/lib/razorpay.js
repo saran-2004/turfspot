@@ -6,17 +6,21 @@ import { AppError } from './AppError.js';
 // Thin wrapper around Razorpay so the rest of the app never talks to the SDK directly.
 //
 // Three modes:
-//   'razorpay' - keys are in .env: real Razorpay (test keys = no real money)
-//   'mock'     - no keys, development only: fake orders/payments/refunds that follow
-//                the exact same flow and the same signature check
-//   'disabled' - no keys in production: payment routes return 503
-// Adding keys to .env switches from mock to real with no code change.
+//   'razorpay' - keys are set: real Razorpay (test keys = no real money)
+//   'mock'     - no keys, in development OR when DEMO_PAYMENTS=true (the public demo):
+//                fake orders/payments/refunds that follow the exact same flow and
+//                the same signature check. The UI labels it "Demo payment".
+//   'disabled' - no keys in production without DEMO_PAYMENTS: payment routes return 503
+// Adding keys switches to real Razorpay with no code change.
 
 const hasKeys = Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
-export const paymentMode = hasKeys ? 'razorpay' : isProd ? 'disabled' : 'mock';
+export const paymentMode = hasKeys ? 'razorpay' : !isProd || env.DEMO_PAYMENTS ? 'mock' : 'disabled';
 
-// Mock mode signs with a fixed dev-only secret (never used when real keys exist).
-const keySecret = hasKeys ? env.RAZORPAY_KEY_SECRET : 'turfspot-mock-secret-dev-only';
+// Mock mode signs with a secret derived from JWT_SECRET, so it isn't written in the
+// (public) code. Never used when real keys exist.
+const keySecret = hasKeys
+  ? env.RAZORPAY_KEY_SECRET
+  : crypto.createHmac('sha256', env.JWT_SECRET).update('turfspot-mock-payments').digest('hex');
 export const publicKeyId = hasKeys ? env.RAZORPAY_KEY_ID : 'rzp_mock_key';
 
 const client = hasKeys

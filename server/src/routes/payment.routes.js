@@ -8,6 +8,7 @@ import {
 import { validate } from '../middleware/validate.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { isProd } from '../lib/env.js';
+import { paymentMode } from '../lib/razorpay.js';
 import {
   createOrderSchema,
   verifyPaymentSchema,
@@ -16,10 +17,12 @@ import {
 
 const router = Router();
 
-// Development-only helpers. In production these routes don't exist (404).
-// The test page is public because you log in on the page itself.
-if (!isProd) {
-  router.get('/test-checkout', testCheckoutPage);
+// Test checkout page: development only (in production the route doesn't exist: 404).
+// The page is public because you log in on the page itself.
+if (!isProd) router.get('/test-checkout', testCheckoutPage);
+
+// Mock "Razorpay": only in mock mode (development, or the labelled demo in production)
+if (paymentMode === 'mock') {
   router.post('/mock-pay', requireAuth, validate({ body: mockPaySchema }), mockPay);
 }
 

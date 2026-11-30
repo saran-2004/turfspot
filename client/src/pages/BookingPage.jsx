@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useBooking, useCancelBooking } from '../hooks/useBookings.js';
 import { formatCountdown, useCountdown } from '../hooks/useCountdown.js';
-import { usePayBooking } from '../hooks/usePayment.js';
+import { usePayBooking, usePaymentMode } from '../hooks/usePayment.js';
 import { formatLongDate } from '../lib/dates.js';
 import { formatHour, formatRupees } from '../lib/format.js';
 import { getSport } from '../lib/sports.js';
@@ -11,6 +11,13 @@ import SportIcon from '../components/SportIcon.jsx';
 import { Alert, Button, PageLoader } from '../components/ui.jsx';
 
 const CANCEL_CUTOFF_HOURS = 6; // keep in sync with PLAYER_CANCEL_CUTOFF_HOURS on the server
+
+// Under the Pay button, per payment mode (GET /api/health)
+const PAYMENT_NOTE = {
+  mock: 'Demo payment: no real money is charged. With Razorpay keys this opens Razorpay Checkout.',
+  razorpay: 'Razorpay test mode: no real money. Use card 4111 1111 1111 1111, any future date, any CVV.',
+  disabled: 'Payments are switched off on this server.',
+};
 
 const TITLES = {
   PENDING: 'Complete your payment',
@@ -27,6 +34,7 @@ export default function BookingPage() {
   const { id } = useParams();
   const { data: booking, isPending, error, refetch } = useBooking(id);
   const pay = usePayBooking();
+  const paymentMode = usePaymentMode();
   const cancel = useCancelBooking();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
 
@@ -130,10 +138,10 @@ export default function BookingPage() {
                     <p className="text-sm font-medium text-amber-900">Slots held for you</p>
                     <p className="mt-1 text-3xl font-bold tabular-nums text-amber-900" aria-live="off">{formatCountdown(secondsLeft)}</p>
                     <p className="mt-1 text-xs text-amber-800">Pay before the timer ends, or the slots go back to other players.</p>
-                    <Button className="mt-4 w-full py-3" loading={pay.isPending} onClick={payNow}>
-                      Pay {amount}
+                    <Button className="mt-4 w-full py-3" loading={pay.isPending} disabled={paymentMode === 'disabled'} onClick={payNow}>
+                      {paymentMode === 'mock' ? `Pay ${amount} (demo)` : `Pay ${amount}`}
                     </Button>
-                    <p className="mt-2 text-center text-xs text-amber-800">Test mode: no real money is charged.</p>
+                    <p className="mt-2 text-center text-xs text-amber-800">{PAYMENT_NOTE[paymentMode] ?? ''}</p>
                   </>
                 ) : (
                   <p className="text-sm text-amber-900">Time's up. Checking the booking…</p>
