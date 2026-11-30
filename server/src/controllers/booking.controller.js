@@ -187,7 +187,9 @@ export async function listMyBookings(req, res) {
   const today = todayIST();
   const where = {
     userId: req.user.id,
-    ...(status && { status }),
+    // "Upcoming" means games the player will play: only active bookings,
+    // unless a status was asked for (then cancelled/expired ones can be listed too).
+    ...(status ? { status } : when === 'upcoming' && { status: { in: ACTIVE_STATUSES } }),
     ...(when === 'upcoming' && { date: { gte: today } }),
     ...(when === 'past' && { date: { lt: today } }),
   };

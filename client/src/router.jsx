@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 import VenuePage from './pages/VenuePage.jsx';
 import MyBookingsPage from './pages/MyBookingsPage.jsx';
+import BookingPage from './pages/BookingPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import CreditsPage from './pages/CreditsPage.jsx';
 
@@ -24,7 +25,10 @@ export const router = createBrowserRouter([
       { path: '/credits', element: <CreditsPage /> },
       {
         element: <RequireAuth roles={['PLAYER']} />,
-        children: [{ path: '/bookings', element: <MyBookingsPage /> }],
+        children: [
+          { path: '/bookings', element: <MyBookingsPage /> },
+          { path: '/bookings/:id', element: <BookingPage /> }, // checkout + details + cancel
+        ],
       },
       { path: '*', element: <NotFoundPage /> },
     ],

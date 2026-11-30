@@ -13,6 +13,20 @@ export const currentHourIST = () => new Date(Date.now() + IST_OFFSET_MS).getUTCH
 
 export const isValidISODate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? '') && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
+// For the date strip: { weekday: 'Sat', day: '29', month: 'Nov' }
+export function dateParts(iso) {
+  const parts = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .formatToParts(new Date(`${iso}T00:00:00Z`));
+  const get = (type) => parts.find((p) => p.type === type)?.value ?? '';
+  return { weekday: get('weekday'), day: get('day'), month: get('month') };
+}
+
+// "Saturday, 29 November 2026" (booking details)
+export const formatLongDate = (iso) =>
+  new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${iso}T00:00:00Z`)
+  );
+
 // "Today", "Tomorrow", or "Sat, 29 Nov"
 export function formatDateLabel(iso) {
   const today = todayISO();
