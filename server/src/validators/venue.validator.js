@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { sportSchema } from './common.validator.js';
+import { dateSchema } from './booking.validator.js';
 
 // Base fields shared by create and update.
 const venueFields = z.object({
@@ -28,11 +29,20 @@ export const updateVenueSchema = venueFields
   .refine((v) => Object.keys(v).length > 0, { message: 'Send at least one field to update' })
   .refine(hoursAreValid, hoursMessage);
 
-// GET /api/venues?city=kochi&sport=football&q=arena&page=1&limit=12
-export const venueQuerySchema = z.object({
-  city: z.string().trim().min(1).max(60).optional(),
-  sport: sportSchema.optional(),
-  q: z.string().trim().min(1).max(100).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(12),
-});
+// GET /api/venues?city=kochi&sport=football&q=arena&page=1&limit=12&date=2026-11-28&hour=18
+// date (optional): also return each venue's free hours on that day (availableSlots).
+// hour (optional, needs date): only venues with a court free at that hour.
+export const venueQuerySchema = z
+  .object({
+    city: z.string().trim().min(1).max(60).optional(),
+    sport: sportSchema.optional(),
+    q: z.string().trim().min(1).max(100).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50).default(12),
+    date: dateSchema.optional(),
+    hour: z.coerce.number().int().min(0).max(23).optional(),
+  })
+  .refine((v) => v.hour === undefined || v.date !== undefined, {
+    message: 'Send a date together with hour',
+    path: ['date'],
+  });

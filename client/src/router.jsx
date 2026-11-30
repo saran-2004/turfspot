@@ -1,0 +1,32 @@
+import { createBrowserRouter } from 'react-router';
+import Layout from './components/Layout.jsx';
+import RequireAuth from './components/RequireAuth.jsx';
+import HomePage from './pages/HomePage.jsx';
+import ExplorePage from './pages/ExplorePage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import VenuePage from './pages/VenuePage.jsx';
+import MyBookingsPage from './pages/MyBookingsPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+import CreditsPage from './pages/CreditsPage.jsx';
+
+// All pages share the Layout (navbar + footer).
+// Pages inside RequireAuth need a logged-in user with one of the given roles.
+export const router = createBrowserRouter([
+  {
+    element: <Layout />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/explore', element: <ExplorePage /> },
+      { path: '/venues/:id', element: <VenuePage /> },
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/credits', element: <CreditsPage /> },
+      {
+        element: <RequireAuth roles={['PLAYER']} />,
+        children: [{ path: '/bookings', element: <MyBookingsPage /> }],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]);

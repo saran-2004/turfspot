@@ -1,6 +1,8 @@
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../lib/AppError.js';
 import { getManageableVenue, upcomingActiveBookingsWhere } from '../lib/access.js';
+import { checkBookingWindow, releaseExpiredHolds } from '../lib/booking.js';
+import { hasStarted } from '../lib/time.js';
 
 // ---------- helpers ----------
 
@@ -21,8 +23,33 @@ async function getRatings(venueIds) {
   );
 }
 
+// Free hours per venue on one day, for every venue on the page in ONE query.
+// An hour is free if it hasn't started yet and at least one active court
+// (of the chosen sport, if any) has no BookingSlot row for it.
+async function getAvailableSlots(venues, day, sport) {
+  const courtsOf = (v) => v.courts.filter((c) => c.isActive && (!sport || c.sport === sport));
+  const courtIds = venues.flatMap((v) => courtsOf(v).map((c) => c.id));
+  const taken = await prisma.bookingSlot.findMany({
+    where: { courtId: { in: courtIds }, date: day },
+    select: { courtId: true, hour: true },
+  });
+  const takenSet = new Set(taken.map((t) => `${t.courtId}:${t.hour}`));
+
+  const result = new Map();
+  for (const v of venues) {
+    const courts = courtsOf(v);
+    const free = [];
+    for (let hour = v.openHour; hour < v.closeHour; hour++) {
+      if (hasStarted(day, hour)) continue;
+      if (courts.some((c) => !takenSet.has(`${c.id}:${hour}`))) free.push(hour);
+    }
+    result.set(v.id, free);
+  }
+  return result;
+}
+
 // Shape a venue for the search results card.
-function toVenueCard(venue, ratings) {
+function toVenueCard(venue, ratings, slots) {
   const activeCourts = venue.courts.filter((c) => c.isActive);
   const prices = activeCourts.map((c) => c.pricePerHour);
   return {
@@ -38,20 +65,40 @@ function toVenueCard(venue, ratings) {
     minPricePerHour: prices.length ? Math.min(...prices) : null, // paise
     courtCount: activeCourts.length,
     ...(ratings.get(venue.id) ?? { rating: null, reviewCount: 0 }),
+    // Only when ?date= was sent: hours (e.g. [17, 18, 21]) with at least one free court
+    ...(slots && { availableSlots: slots.get(venue.id) ?? [] }),
   };
 }
 
 // ---------- public ----------
 
-// GET /api/venues?city=&sport=&q=&page=&limit=
+// GET /api/venues?city=&sport=&q=&page=&limit=&date=&hour=
 export async function listVenues(req, res) {
-  const { city, sport, q, page, limit } = req.validated.query;
+  const { city, sport, q, page, limit, date, hour } = req.validated.query;
+
+  // With a date: free up expired holds first, so availability is accurate
+  let day = null;
+  if (date) {
+    day = checkBookingWindow(date); // 400 if in the past or too far ahead
+    await releaseExpiredHolds({ date: day });
+  }
+  const hourFilter = hour !== undefined;
+  const courtFilter = { isActive: true, ...(sport && { sport }) };
 
   const where = {
     isApproved: true, // players only ever see approved venues
     ...(city && { city: { equals: city, mode: 'insensitive' } }),
     ...(q && { name: { contains: q, mode: 'insensitive' } }),
-    ...(sport && { courts: { some: { sport, isActive: true } } }),
+    ...(sport && !hourFilter && { courts: { some: courtFilter } }),
+    // "Free at 6 PM": open at that hour AND some matching court has no booked slot then.
+    // Done in the database, so pagination totals stay correct.
+    ...(hourFilter && {
+      openHour: { lte: hour },
+      closeHour: { gt: hour },
+      courts: { some: { ...courtFilter, slots: { none: { date: day, hour } } } },
+    }),
+    // A time that has already started today can't be booked: no results
+    ...(hourFilter && hasStarted(day, hour) && { id: { in: [] } }),
   };
 
   // Count and page in one transaction so totals match the page
@@ -62,15 +109,18 @@ export async function listVenues(req, res) {
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * limit,
       take: limit,
-      include: { courts: { select: { sport: true, pricePerHour: true, isActive: true } } },
+      include: { courts: { select: { id: true, sport: true, pricePerHour: true, isActive: true } } },
     }),
   ]);
 
-  const ratings = await getRatings(venues.map((v) => v.id));
+  const [ratings, slots] = await Promise.all([
+    getRatings(venues.map((v) => v.id)),
+    day ? getAvailableSlots(venues, day, sport) : null,
+  ]);
 
   res.json({
     success: true,
-    venues: venues.map((v) => toVenueCard(v, ratings)),
+    venues: venues.map((v) => toVenueCard(v, ratings, slots)),
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   });
 }

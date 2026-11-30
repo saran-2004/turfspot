@@ -17,6 +17,7 @@ import { todayIST, formatDate, addDays, slotStartTime } from '../src/lib/time.js
 
 const BASE = process.env.API_URL ?? 'http://localhost:5000/api';
 const COURT_ID = process.env.TEST_COURT_ID ?? 'cmwv3egwa0004v02dyx1zs983';
+const VENUE_ID = process.env.TEST_VENUE_ID ?? 'cmwv2z8cb0002v02d33wguphs'; // the venue that owns COURT_ID (its only court)
 const PLAYER = {
   email: process.env.TEST_PLAYER_EMAIL ?? 'player@test.com',
   password: process.env.TEST_PLAYER_PASSWORD ?? 'test1234',
@@ -83,6 +84,15 @@ async function findFreeHours(api, date, count, filter = () => true) {
   return null;
 }
 
+// Search: is our test venue listed as free at this hour, and which hours does it list?
+async function venueInSearch(api, date, hour) {
+  const res = await api('GET', `/venues?date=${date}&hour=${hour}&limit=50`);
+  const listed = res.data?.venues?.some((v) => v.id === VENUE_ID) ?? false;
+  const all = await api('GET', `/venues?date=${date}&limit=50`);
+  const slots = all.data?.venues?.find((v) => v.id === VENUE_ID)?.availableSlots ?? [];
+  return { listed, hourInSlots: slots.includes(hour) };
+}
+
 async function slotStatus(api, date, hour) {
   const res = await api('GET', `/courts/${COURT_ID}/availability?date=${date}`);
   return res.data?.slots?.find((s) => s.hour === hour)?.status;
@@ -138,6 +148,9 @@ async function main() {
   const rangeA = await findFreeHours(player, futureDate, 2);
   if (!check('found 2 free hours in a row', Boolean(rangeA))) return;
 
+  const before = await venueInSearch(player, futureDate, rangeA.startHour);
+  check('search by date+hour lists the venue while the hour is free', before.listed && before.hourInSlots, before);
+
   const a = await bookAndGetPayment(player, futureDate, rangeA);
   check('booking is PENDING', a.booking?.status === 'PENDING', a.booking?.status);
   check('price = 2 × pricePerHour (set by the server)', a.booking?.totalAmount === rangeA.price * 2, a.booking?.totalAmount);
@@ -186,6 +199,8 @@ async function main() {
   expectStatus('cannot create an order for a paid booking', payAgain, 409);
 
   check('paid slots show as booked', (await slotStatus(player, futureDate, rangeA.startHour)) === 'booked');
+  const during = await venueInSearch(player, futureDate, rangeA.startHour);
+  check('search by date+hour hides the venue once its only court is booked', !during.listed && !during.hourInSlots, during);
 
   // ---- Part B: cancel a paid booking ----
   section('Part B: player cancels a paid booking (6+ hours ahead)');
@@ -197,6 +212,8 @@ async function main() {
   check('refund sent (refund id saved)', /^rfnd_/.test(cb?.razorpayRefundId ?? ''), cb?.razorpayRefundId);
   check('message mentions the refund', /Refund of ₹/.test(cancelA.data?.message ?? ''), cancelA.data?.message);
   check('slots are free again', (await slotStatus(player, futureDate, rangeA.startHour)) === 'available');
+  const after = await venueInSearch(player, futureDate, rangeA.startHour);
+  check('…and search lists it again after cancelling', after.listed && after.hourInSlots, after);
 
   const cancelTwice = await player('PATCH', `/bookings/${a.bookingId}/cancel`);
   expectStatus('cancelling twice', cancelTwice, 409);

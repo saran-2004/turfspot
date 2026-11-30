@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   TurfSpot design tokens: "clean marketplace" (like Playo / Airbnb).
+   White pages, one green brand colour, near-black text, one font (Inter).
+   Colours are named by ROLE (bg, surface, fg, muted...) so components
+   read clearly: bg-surface, text-fg, border-line, text-link.
+   ------------------------------------------------------------------ */
+@theme {
+  /* Brand: turf green (buttons, links, selected states). Text on it is white. */
+  --color-brand-50: #effaf3;
+  --color-brand-100: #d8f3e1;
+  --color-brand-200: #b3e6c5;
+  --color-brand-300: #7fd19f;
+  --color-brand-400: #3fb36f;
+  --color-brand-500: #16a34a;
+  --color-brand-600: #12873d;
+  --color-brand-700: #126b34;
+  --color-brand-800: #13552d;
+  --color-brand-900: #0f4426;
+  --color-on-brand: #ffffff;
+
+  /* Dark ink panels (footer bottom, owner banner) */
+  --color-forest-50: #f1f5f2;
+  --color-forest-100: #dfe7e1;
+  --color-forest-300: #9fb2a5;
+  --color-forest-500: #4d6656;
+  --color-forest-600: #3a5143;
+  --color-forest-700: #2a3d31;
+  --color-forest-800: #1c2b22;
+  --color-forest-900: #142019;
+  --color-forest-950: #0c1510;
+
+  /* Soft greys with a hint of green (on dark panels) */
+  --color-sage-100: #f1f4f2;
+  --color-sage-200: #dde3df;
+  --color-sage-300: #c2ccc5;
+  --color-sage-400: #9aa79f;
+  --color-sage-500: #77857c;
+
+  --color-turf: #16a34a;
+  --color-clay: #c2410c;
+  --color-star: #f59e0b;
+
+  /* Role colours */
+  --color-bg: #ffffff;        /* page */
+  --color-surface: #ffffff;   /* cards */
+  --color-surface-2: #f4f6f5; /* chips, hover, soft sections */
+  --color-line: #e4e8e5;      /* borders */
+  --color-fg: #111a15;        /* text */
+  --color-muted: #4b5751;
+  --color-subtle: #6f7a74;
+  --color-link: #12873d;
+  --color-accent-soft: #effaf3;
+
+  /* Neutral shadows */
+  --shadow-card: 0 1px 2px rgb(16 24 20 / 0.04), 0 4px 16px -8px rgb(16 24 20 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(16 24 20 / 0.04), 0 16px 40px -16px rgb(16 24 20 / 0.22);
+  --shadow-glow: 0 4px 14px -6px rgb(22 163 74 / 0.5);
+
+  /* One font family everywhere (self-hosted, imported in main.jsx) */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-sans);
+  --font-score: var(--font-sans);
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* Slow zoom on hero photos */
+  --animate-kenburns: kenburns 14s ease-out both;
+  @keyframes kenburns {
+    from { transform: scale(1.08) translate3d(var(--kb-x, 1%), 0, 0); }
+    to { transform: scale(1.0) translate3d(0, 0, 0); }
+  }
+  /* Autoplay progress line */
+  --animate-progress: progress linear both;
+  @keyframes progress {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-bg font-sans text-fg antialiased;
+}
+
+/* Headings: bold Inter, slightly tighter letter spacing */
+@utility font-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+/* Small labels ("LOCATION", "PER HOUR"): uppercase, even digits */
+@utility font-score {
+  font-family: var(--font-score);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Highlighted words inside headings are coloured, not italic */
+h1 em, h2 em, h3 em {
+  font-style: normal;
+}
+
+/* Respect "reduce motion": no animations or smooth scrolling */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

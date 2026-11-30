@@ -1,0 +1,187 @@
+// Adds demo venues + courts so the frontend has something to search through.
+//
+// Run (in server/):  npm run seed:demo
+//
+// - All venues belong to owner@test.com (register that owner first).
+// - They are created APPROVED so they show up in public search.
+// - Safe to run again: venues that already exist (same owner + name) are skipped
+//   (they only get the demo photos if they have no images yet).
+// - Development only: refuses to run when NODE_ENV=production.
+
+import { prisma } from '../src/lib/prisma.js';
+import { isProd } from '../src/lib/env.js';
+
+const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL ?? 'owner@test.com';
+
+// Demo photos: Wikimedia Commons, free licences (credits: client/src/lib/photoCredits.js)
+const PHOTOS = {
+  F4: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/DFC_5331_A_late-night_match_at_Klet_Kaeo_a_player_in_red_sprints_toward_goal_as_defenders_close_in_under_the_floodlights.jpg/960px-DFC_5331_A_late-night_match_at_Klet_Kaeo_a_player_in_red_sprints_toward_goal_as_defenders_close_in_under_the_floodlights.jpg', // Night match on an artificial turf pitch
+  F1: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/DZ6_2354_Empty_bleachers_and_a_covered_grandstand_overlook_a_quiet_artificial-turf_sports_field_at_dusk.jpg/960px-DZ6_2354_Empty_bleachers_and_a_covered_grandstand_overlook_a_quiet_artificial-turf_sports_field_at_dusk.jpg', // Artificial turf field with a covered stand at dusk
+  F2: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Five-a-Side_football_pitches%2C_Wembley_-_geograph.org.uk_-_2402018.jpg/960px-Five-a-Side_football_pitches%2C_Wembley_-_geograph.org.uk_-_2402018.jpg', // Caged five-a-side pitches
+  C2: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Buckhurst_Hill_Cricket_Club_cricket_practice_nets%2C_Essex%2C_England.jpg/960px-Buckhurst_Hill_Cricket_Club_cricket_practice_nets%2C_Essex%2C_England.jpg', // Cricket practice nets
+  C1: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Bayford_Cricket_Club_cricket_nets%2C_Bayford%2C_Hertfordshire%2C_England.jpg/960px-Bayford_Cricket_Club_cricket_nets%2C_Bayford%2C_Hertfordshire%2C_England.jpg', // Cricket nets on a club ground
+  B1: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Badminton_court_view.jpg/960px-Badminton_court_view.jpg', // Green badminton court with shuttlecocks
+  T2: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Tennis_courts_at_Chapel_Hill_High_School.jpg/960px-Tennis_courts_at_Chapel_Hill_High_School.jpg', // Blue hard tennis courts
+  T1: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Hanes_Park_hard_surface_tennis_courts%2C_2026.jpg/960px-Hanes_Park_hard_surface_tennis_courts%2C_2026.jpg', // Tennis courts among trees
+  P2: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Milwaukee_November_2022_34_%28Plankinton_Arcade_pickleball_court%29.jpg/960px-Milwaukee_November_2022_34_%28Plankinton_Arcade_pickleball_court%29.jpg', // Indoor pickleball court in an arcade
+  P1: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Harry_B._Anderson_Tennis_Center_-_Pickleball_Courts_1-3.jpg/960px-Harry_B._Anderson_Tennis_Center_-_Pickleball_Courts_1-3.jpg', // Outdoor pickleball courts
+  K1: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Empty_Courts_%2851185060136%29.jpg/960px-Empty_Courts_%2851185060136%29.jpg', // Outdoor basketball court with a mural
+  V2: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Scioto_Audubon_-_Volleyball_Courts_1.jpg/960px-Scioto_Audubon_-_Volleyball_Courts_1.jpg', // Sand volleyball courts
+};
+
+// Prices are in PAISE (₹800 = 80000). images[0] is the card cover.
+const VENUES = [
+  {
+    name: 'Kickoff Arena',
+    images: [PHOTOS.F4, PHOTOS.F2],
+    city: 'Kochi',
+    address: 'Near Edappally Metro, Edappally, Kochi',
+    description: 'Floodlit 5-a-side and 7-a-side turfs with FIFA-grade artificial grass.',
+    amenities: ['Parking', 'Floodlights', 'Washroom', 'Drinking water'],
+    openHour: 6,
+    closeHour: 24,
+    courts: [
+      { name: '5-a-side Turf', sport: 'FOOTBALL', pricePerHour: 90000 },
+      { name: '7-a-side Turf', sport: 'FOOTBALL', pricePerHour: 140000 },
+    ],
+  },
+  {
+    name: 'Shuttle Hub',
+    images: [PHOTOS.B1],
+    city: 'Kochi',
+    address: 'Panampilly Nagar, Kochi',
+    description: 'Indoor wooden badminton courts with BWF-approved mats.',
+    amenities: ['Parking', 'Changing room', 'Racket rental', 'Air conditioned'],
+    openHour: 5,
+    closeHour: 23,
+    courts: [
+      { name: 'Court 1', sport: 'BADMINTON', pricePerHour: 40000 },
+      { name: 'Court 2', sport: 'BADMINTON', pricePerHour: 40000 },
+      { name: 'Court 3', sport: 'BADMINTON', pricePerHour: 45000 },
+    ],
+  },
+  {
+    name: 'Boundary Line Cricket Ground',
+    images: [PHOTOS.C2, PHOTOS.C1],
+    city: 'Bengaluru',
+    address: 'Sarjapur Road, Bengaluru',
+    description: 'Box cricket and full-length nets with bowling machine.',
+    amenities: ['Parking', 'Floodlights', 'Washroom', 'Equipment rental'],
+    openHour: 6,
+    closeHour: 23,
+    courts: [
+      { name: 'Box Cricket', sport: 'CRICKET', pricePerHour: 120000 },
+      { name: 'Practice Nets', sport: 'CRICKET', pricePerHour: 60000 },
+    ],
+  },
+  {
+    name: 'Smash Point Sports Centre',
+    images: [PHOTOS.P2, PHOTOS.T2, PHOTOS.P1, PHOTOS.T1],
+    city: 'Bengaluru',
+    address: 'HSR Layout Sector 2, Bengaluru',
+    description: 'Multi-sport centre: tennis, pickleball and badminton under one roof.',
+    amenities: ['Parking', 'Cafe', 'Washroom', 'Coaching'],
+    openHour: 6,
+    closeHour: 22,
+    courts: [
+      { name: 'Tennis Court (hard)', sport: 'TENNIS', pricePerHour: 70000 },
+      { name: 'Pickleball Court A', sport: 'PICKLEBALL', pricePerHour: 50000 },
+      { name: 'Pickleball Court B', sport: 'PICKLEBALL', pricePerHour: 50000 },
+      { name: 'Badminton Court', sport: 'BADMINTON', pricePerHour: 45000 },
+    ],
+  },
+  {
+    name: 'Hoops Factory',
+    images: [PHOTOS.K1],
+    city: 'Bengaluru',
+    address: 'Indiranagar 100 Feet Road, Bengaluru',
+    description: 'Full-size outdoor basketball court with glass backboards.',
+    amenities: ['Floodlights', 'Washroom', 'Drinking water'],
+    openHour: 6,
+    closeHour: 22,
+    courts: [{ name: 'Full Court', sport: 'BASKETBALL', pricePerHour: 80000 }],
+  },
+  {
+    name: 'Marina Turf Club',
+    images: [PHOTOS.F1, PHOTOS.V2],
+    city: 'Chennai',
+    address: 'Besant Nagar, Chennai',
+    description: 'Football turf and beach-style volleyball court near Elliot’s Beach.',
+    amenities: ['Parking', 'Floodlights', 'Washroom', 'Showers'],
+    openHour: 6,
+    closeHour: 23,
+    courts: [
+      { name: 'Main Turf', sport: 'FOOTBALL', pricePerHour: 110000 },
+      { name: 'Sand Volleyball', sport: 'VOLLEYBALL', pricePerHour: 50000 },
+    ],
+  },
+  {
+    name: 'Velachery Sports Park',
+    images: [PHOTOS.C1, PHOTOS.B1],
+    city: 'Chennai',
+    address: 'Velachery Main Road, Chennai',
+    description: 'Cricket nets and badminton courts, open early for morning players.',
+    amenities: ['Parking', 'Washroom', 'Cafe'],
+    openHour: 5,
+    closeHour: 22,
+    courts: [
+      { name: 'Cricket Nets', sport: 'CRICKET', pricePerHour: 55000 },
+      { name: 'Badminton Court 1', sport: 'BADMINTON', pricePerHour: 35000 },
+    ],
+  },
+  {
+    name: 'Rockfort Sports Arena',
+    images: [PHOTOS.F2, PHOTOS.B1],
+    city: 'Tiruchirappalli',
+    address: 'Thillai Nagar, Trichy',
+    description: 'Badminton and box cricket in the heart of Trichy.',
+    amenities: ['Parking', 'Floodlights', 'Washroom'],
+    openHour: 6,
+    closeHour: 23,
+    courts: [
+      { name: 'Box Cricket', sport: 'CRICKET', pricePerHour: 90000 },
+      { name: 'Badminton Court', sport: 'BADMINTON', pricePerHour: 30000 },
+    ],
+  },
+];
+
+async function main() {
+  if (isProd) throw new Error('seed-demo is for development only');
+
+  const owner = await prisma.user.findUnique({ where: { email: OWNER_EMAIL } });
+  if (!owner || owner.role !== 'OWNER') {
+    throw new Error(`${OWNER_EMAIL} must exist and be an OWNER. Register it first.`);
+  }
+
+  let created = 0;
+  let photosAdded = 0;
+  for (const { courts, ...venue } of VENUES) {
+    const exists = await prisma.venue.findFirst({ where: { ownerId: owner.id, name: venue.name } });
+    if (exists) {
+      // Venues seeded before photos existed: add the photos once (never overwrite an owner's own)
+      if (exists.images.length === 0 && venue.images.length > 0) {
+        await prisma.venue.update({ where: { id: exists.id }, data: { images: venue.images } });
+        photosAdded++;
+        console.log(`  🖼️  ${venue.name} (added ${venue.images.length} photo${venue.images.length > 1 ? 's' : ''})`);
+      } else {
+        console.log(`  ⏭️  ${venue.name} (already exists)`);
+      }
+      continue;
+    }
+    await prisma.venue.create({
+      data: { ...venue, ownerId: owner.id, isApproved: true, courts: { create: courts } },
+    });
+    created++;
+    console.log(`  ✅ ${venue.name}, ${venue.city} (${courts.length} court${courts.length > 1 ? 's' : ''})`);
+  }
+  console.log(`\nDone: ${created} venue(s) created, photos added to ${photosAdded} existing venue(s).`);
+}
+
+try {
+  await main();
+} catch (err) {
+  console.error('❌', err.message);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
+}
