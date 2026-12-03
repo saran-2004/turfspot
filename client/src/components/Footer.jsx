@@ -29,7 +29,7 @@ const COLUMNS = [
 export default function Footer() {
   return (
     <footer className="border-t border-line bg-surface-2">
-      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-10 px-4 pb-10 pt-12 sm:px-6 md:grid-cols-[1.5fr_repeat(3,1fr)]">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-10 px-4 pb-10 pt-12 sm:px-6 lg:px-8 md:grid-cols-[1.5fr_repeat(3,1fr)]">
         <div className="col-span-2 md:col-span-1">
           <Logo />
           <p className="mt-3 max-w-xs text-sm text-muted">Book sports turfs and courts near you. Live slots, online payment, instant confirmation.</p>
@@ -50,7 +50,7 @@ export default function Footer() {
         ))}
       </div>
       <div className="border-t border-line">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-subtle sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-subtle sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} TurfSpot · A portfolio project</p>
           <p>Prices in INR · Times in IST</p>
         </div>

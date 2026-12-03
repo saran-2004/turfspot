@@ -92,18 +92,18 @@ export function Card({ className = '', children }) {
   );
 }
 
-// Brand mark: a green rounded square with pitch lines + bold wordmark.
-// `tone="light"` for dark backgrounds.
+// Brand mark: a green rounded square with pitch lines + a sporty italic
+// wordmark (Barlow Condensed). `tone="light"` for dark backgrounds.
 export function Logo({ tone = 'dark' }) {
   return (
-    <span className="flex items-center gap-2">
-      <svg viewBox="0 0 32 32" className="size-8" aria-hidden="true">
+    <span className="flex items-center gap-2.5">
+      <svg viewBox="0 0 32 32" className="size-9 lg:size-11" aria-hidden="true">
         <rect width="32" height="32" rx="9" fill="#16a34a" />
         <rect x="7" y="9" width="18" height="14" rx="1.5" fill="none" stroke="#fff" strokeWidth="1.8" />
         <path d="M16 9v14" stroke="#fff" strokeWidth="1.8" />
         <circle cx="16" cy="16" r="3" fill="none" stroke="#fff" strokeWidth="1.8" />
       </svg>
-      <span className={`text-xl font-extrabold tracking-tight ${tone === 'light' ? 'text-white' : 'text-fg'}`}>
+      <span className={`font-display text-[1.75rem] font-extrabold uppercase italic leading-none tracking-wide lg:text-[2.1rem] ${tone === 'light' ? 'text-white' : 'text-fg'}`}>
         Turf<span className="text-brand-500">Spot</span>
       </span>
     </span>

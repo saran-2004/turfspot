@@ -2,6 +2,7 @@ import app from './app.js';
 import { env } from './lib/env.js';
 import { prisma } from './lib/prisma.js';
 import { paymentMode } from './lib/razorpay.js';
+import { emailMode } from './lib/email.js';
 import { startBookingJobs } from './jobs/bookingJobs.js';
 
 async function start() {
@@ -12,6 +13,7 @@ async function start() {
   const server = app.listen(env.PORT, () => {
     console.log(`🚀 TurfSpot API running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
     console.log(`💳 Payments: ${paymentMode} mode`);
+    console.log(`✉️  Emails: ${emailMode} mode`);
   });
 
   const stopJobs = startBookingJobs();

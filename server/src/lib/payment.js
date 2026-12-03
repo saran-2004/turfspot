@@ -1,6 +1,7 @@
 import { prisma } from './prisma.js';
 import { AppError } from './AppError.js';
 import { ensureCaptured, refundPayment } from './razorpay.js';
+import { sendBookingConfirmation } from './bookingEmails.js';
 
 // Payment business logic shared by the /verify route, cancellations,
 // the background job and (in Step 7) the Razorpay webhook.
@@ -28,6 +29,10 @@ export async function confirmPayment({ orderId, paymentId }) {
     data: { status: 'CONFIRMED', razorpayPaymentId: paymentId, paidAt: new Date(), expiresAt: null },
   });
   if (confirmed.count === 1) {
+    // Only the request that actually confirmed the booking gets here (the conditional
+    // UPDATE above), so the email goes out exactly once. Not awaited: the player gets
+    // the "confirmed" response straight away; the email can't fail the payment.
+    sendBookingConfirmation(booking.id);
     return { outcome: 'confirmed', booking: await prisma.booking.findUnique({ where: { id: booking.id } }) };
   }
 

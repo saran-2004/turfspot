@@ -2,7 +2,9 @@
 
 /* ------------------------------------------------------------------
    TurfSpot design tokens: "clean marketplace" (like Playo / Airbnb).
-   White pages, one green brand colour, near-black text, one font (Inter).
+   White pages, one green brand colour, near-black text.
+   Fonts: Inter for reading, Barlow Condensed (sporty) for headings,
+   the logo and the navigation.
    Colours are named by ROLE (bg, surface, fg, muted...) so components
    read clearly: bg-surface, text-fg, border-line, text-link.
    ------------------------------------------------------------------ */
@@ -46,6 +48,7 @@
   --color-bg: #ffffff;        /* page */
   --color-surface: #ffffff;   /* cards */
   --color-surface-2: #f4f6f5; /* chips, hover, soft sections */
+  --color-canvas: #f8fafc;    /* soft page background behind white cards (venue page) */
   --color-line: #e4e8e5;      /* borders */
   --color-fg: #111a15;        /* text */
   --color-muted: #4b5751;
@@ -58,9 +61,13 @@
   --shadow-lift: 0 2px 4px rgb(16 24 20 / 0.04), 0 16px 40px -16px rgb(16 24 20 / 0.22);
   --shadow-glow: 0 4px 14px -6px rgb(22 163 74 / 0.5);
 
-  /* One font family everywhere (self-hosted, imported in main.jsx) */
+  /* Self-hosted fonts (imported in main.jsx) */
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-sans);
+  --font-display: "Barlow Condensed", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Page width (max-w-7xl, used by every page): wider than Tailwind's 80rem so
+     big laptop screens aren't a narrow column with empty sides */
+  --container-7xl: 90rem;
   --font-score: var(--font-sans);
 
   --animate-fade-up: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -82,20 +89,49 @@
   }
 }
 
+/* Responsive base size. Every size in the app is in rem, so text, buttons,
+   spacing AND the page width grow together on bigger screens:
+   16px on normal laptops, 17px from 1536px wide, 18px from 1800px (1080p monitors). */
 html {
   color-scheme: light;
   scroll-behavior: smooth;
+  font-size: 100%;
+}
+@media (min-width: 1536px) {
+  html { font-size: 106.25%; }
+}
+@media (min-width: 1800px) {
+  html { font-size: 112.5%; }
 }
 
 body {
   @apply bg-bg font-sans text-fg antialiased;
 }
 
-/* Headings: bold Inter, slightly tighter letter spacing */
+/* Sporty display text (logo, navigation, scores) */
 @utility font-display {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: 0.01em;
+}
+
+/* Headings in the sporty font. In @layer base so a component's own classes
+   (text size, colour...) still win. Big headings are UPPERCASE like a
+   scoreboard; condensed letters are narrow, so they're set a bit larger. */
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+  }
+  h1, h2 {
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size-adjust: 0.53; /* x-height like Inter, so condensed headings don't look tiny */
+  }
+  h3 {
+    font-weight: 700;
+    font-size-adjust: 0.5;
+  }
 }
 
 /* Small labels ("LOCATION", "PER HOUR"): uppercase, even digits */

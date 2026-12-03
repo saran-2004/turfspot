@@ -6,6 +6,8 @@ import { MAX_DAYS_AHEAD, addDaysISO, dateParts, formatDateLabel, isValidISODate,
 import { formatHour, formatRupees } from '../../lib/format.js';
 import { MAX_HOURS, nextSelection, selectionFromUrl } from '../../lib/slots.js';
 import { getSport } from '../../lib/sports.js';
+import { hasFloodlights } from '../../lib/amenities.js';
+import { Moon } from 'lucide-react';
 import SportIcon from '../SportIcon.jsx';
 import { Alert, Button, Spinner } from '../ui.jsx';
 
@@ -92,13 +94,14 @@ export default function BookingPanel({ venue }) {
   };
 
   const isPlayer = !user || user.role === 'PLAYER';
+  const floodlit = hasFloodlights(venue.amenities);
   const strip = Array.from({ length: STRIP_DAYS }, (_, i) => addDaysISO(today, i));
   const freeLeft = current?.data?.availableCount;
 
   return (
-    <section id="book" aria-labelledby="book-heading" className="scroll-mt-20 rounded-2xl border border-line bg-surface shadow-card">
+    <section id="book" aria-labelledby="book-heading" className="scroll-mt-20 rounded-3xl border border-line bg-surface shadow-[0_10px_30px_rgba(0,0,0,0.06)] lg:scroll-mt-24">
       <div className="border-b border-line p-5">
-        <h2 id="book-heading" className="text-lg font-bold text-fg">Book a slot</h2>
+        <h2 id="book-heading" className="text-xl font-bold text-fg lg:text-2xl">Book a slot</h2>
         <p className="mt-0.5 text-sm text-subtle">Pick a court, a day and up to {MAX_HOURS} hours in a row.</p>
       </div>
 
@@ -206,34 +209,7 @@ export default function BookingPanel({ venue }) {
               <p className="mt-2 text-sm text-muted">No slots on this day.</p>
             ) : (
               <>
-                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
-                  {slots.map((s) => {
-                    const inRange = selection && s.hour >= selection.start && s.hour < selection.end;
-                    const free = s.status === 'available';
-                    return (
-                      <button
-                        key={s.hour}
-                        type="button"
-                        disabled={!free}
-                        onClick={() => tap(s.hour)}
-                        aria-pressed={Boolean(inRange)}
-                        aria-label={`${s.label}, ${free ? 'available' : s.status}`}
-                        className={`rounded-lg border px-1 py-2 text-center text-sm font-semibold transition ${
-                          inRange
-                            ? 'border-brand-500 bg-brand-500 text-white'
-                            : free
-                              ? 'border-line text-fg hover:border-brand-500 hover:bg-brand-50'
-                              : 'cursor-not-allowed border-transparent bg-surface-2 text-subtle/70'
-                        }`}
-                      >
-                        {formatHour(s.hour)}
-                        <span className={`block text-[11px] font-normal ${inRange ? 'text-white/85' : 'text-subtle'}`}>
-                          {s.status === 'booked' ? 'Booked' : s.status === 'past' ? 'Gone' : formatRupees(s.price)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <SlotGroups slots={slots} selection={selection} onTap={tap} floodlit={floodlit} />
                 {freeLeft === 0 && (
                   <p className="mt-3 text-sm text-muted">
                     Nothing free on this court {date === today ? 'for the rest of today' : 'that day'}.{' '}
@@ -283,5 +259,77 @@ export default function BookingPanel({ venue }) {
         </div>
       )}
     </section>
+  );
+}
+
+// Slots grouped by part of the day, so a long day is easy to scan.
+// Evening slots at venues with floodlights get a moon icon ("under floodlights").
+const PARTS = [
+  { label: 'Morning', test: (h) => h < 12 },
+  { label: 'Afternoon', test: (h) => h >= 12 && h < 17 },
+  { label: 'Evening', test: (h) => h >= 17 },
+];
+
+function SlotGroups({ slots, selection, onTap, floodlit }) {
+  return (
+    <div className="mt-3 space-y-4">
+      {PARTS.map((part) => {
+        const group = slots.filter((s) => part.test(s.hour));
+        if (group.length === 0) return null;
+        const free = group.filter((s) => s.status === 'available').length;
+        return (
+          <div key={part.label}>
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-subtle">
+              {part.label}
+              {part.label === 'Evening' && floodlit && (
+                <span className="inline-flex items-center gap-1 normal-case tracking-normal text-subtle">
+                  · <Moon className="size-3.5" aria-hidden="true" /> under floodlights
+                </span>
+              )}
+              <span className="ml-auto font-normal normal-case tracking-normal">{free} free</span>
+            </p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
+              {group.map((s) => {
+                const inRange = selection && s.hour >= selection.start && s.hour < selection.end;
+                const isFree = s.status === 'available';
+                const night = floodlit && s.hour >= 18;
+                return (
+                  <button
+                    key={s.hour}
+                    type="button"
+                    disabled={!isFree}
+                    onClick={() => onTap(s.hour)}
+                    aria-pressed={Boolean(inRange)}
+                    aria-label={`${s.label}, ${isFree ? 'available' : s.status}${night ? ', under floodlights' : ''}`}
+                    className={`relative rounded-full border px-1 py-2 text-center text-sm font-semibold transition ${
+                      inRange
+                        ? 'border-brand-600 bg-brand-600 text-white shadow-[0_4px_12px_-4px_rgb(18_135_61/0.6)]'
+                        : isFree
+                          ? 'border-line bg-surface text-fg hover:border-brand-500 hover:bg-brand-50'
+                          : s.status === 'booked'
+                            ? 'cursor-not-allowed border-transparent bg-surface-2 text-subtle/70 line-through'
+                            : 'cursor-not-allowed border-transparent bg-surface-2/60 text-subtle/50'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      {formatHour(s.hour)}
+                      {night && isFree && <Moon className={`size-3 ${inRange ? 'text-white/85' : 'text-subtle'}`} aria-hidden="true" />}
+                    </span>
+                    <span className={`block text-[11px] font-normal no-underline ${inRange ? 'text-white/85' : 'text-subtle'}`}>
+                      {s.status === 'booked' ? 'Booked' : s.status === 'past' ? 'Gone' : formatRupees(s.price)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle">
+        <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full border border-line bg-surface" /> Free</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full bg-brand-600" /> Selected</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-full bg-surface-2" /> <span className="line-through">Booked</span></span>
+      </p>
+    </div>
   );
 }

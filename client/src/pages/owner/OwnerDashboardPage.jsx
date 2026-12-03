@@ -28,7 +28,7 @@ export default function OwnerDashboardPage() {
         }
       />
 
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {isPending ? (
           <PageLoader />
         ) : isError ? (
@@ -53,7 +53,7 @@ export default function OwnerDashboardPage() {
               />
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <div className="min-w-0 lg:col-span-2">
                 <EarningsChart data={data.earningsByDay} title="Earnings" subtitle="Last 14 days, by payment date (refunds excluded)" />
               </div>

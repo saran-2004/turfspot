@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { homeFor, useCurrentUser, useRegister } from '../hooks/useAuth.js';
 import AuthCard from '../components/AuthCard.jsx';
+import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
 import { Alert, Button, TextField } from '../components/ui.jsx';
 
 const ROLES = [
@@ -128,6 +129,11 @@ export default function RegisterPage() {
           Create account
         </Button>
       </form>
+
+      {/* Uses the account type picked above (Player / Venue owner) for a new account */}
+      <div className="mt-5">
+        <GoogleSignInButton role={form.role} text="signup_with" onSuccess={(u) => navigate(from ?? homeFor(u), { replace: true })} />
+      </div>
     </AuthCard>
   );
 }

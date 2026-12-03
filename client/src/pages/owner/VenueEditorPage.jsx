@@ -87,6 +87,7 @@ function VenueForm({ venue }) {
     // Lists are edited as plain text: amenities comma-separated, photos one URL per line
     amenities: venue?.amenities.join(', ') ?? '',
     images: venue?.images.join('\n') ?? '',
+    rules: venue?.rules?.join('\n') ?? '',
   }));
   const update = (field) => (e) => {
     save.reset();
@@ -104,6 +105,7 @@ function VenueForm({ venue }) {
       closeHour: Number(form.closeHour),
       amenities: form.amenities.split(',').map((a) => a.trim()).filter(Boolean),
       images: form.images.split('\n').map((u) => u.trim()).filter(Boolean),
+      rules: form.rules.split('\n').map((r) => r.trim()).filter(Boolean),
     };
     if (venue) save.mutate({ method: 'patch', path: `/venues/${venue.id}`, body });
     else
@@ -138,6 +140,7 @@ function VenueForm({ venue }) {
 
         <TextField label="Amenities" id="amenities" value={form.amenities} onChange={update('amenities')} error={errors.amenities} hint="Separate with commas, e.g. Parking, Floodlights, Washroom" />
         <Area label="Photo URLs" id="images" rows={3} value={form.images} onChange={update('images')} error={errors.images} hint="One image link per line (max 10). The first one is the cover photo." />
+        <Area label="Venue rules (optional)" id="rules" rows={3} value={form.rules} onChange={update('rules')} error={errors.rules} hint="One rule per line, e.g. Turf shoes only, no metal studs. Shown to players before they pay." />
 
         <div className="flex justify-end">
           <Button type="submit" loading={save.isPending}>{venue ? 'Save changes' : 'Create venue'}</Button>
@@ -199,7 +202,7 @@ function CourtsManager({ venue }) {
 function CourtRow({ court, venueId }) {
   const save = useVenueMutation(venueId);
   const [mode, setMode] = useState('view'); // 'view' | 'edit' | 'delete'
-  const [draft, setDraft] = useState({ name: court.name, price: court.pricePerHour / 100 });
+  const [draft, setDraft] = useState({ name: court.name, price: court.pricePerHour / 100, surface: court.surface ?? '', size: court.size ?? '' });
 
   const run = (method, body, after) => save.mutate({ method, path: `/courts/${court.id}`, body }, { onSuccess: after });
 
@@ -210,11 +213,13 @@ function CourtRow({ court, venueId }) {
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            run('patch', { name: draft.name, pricePerHour: toPaise(draft.price) }, () => setMode('view'));
+            run('patch', { name: draft.name, pricePerHour: toPaise(draft.price), surface: draft.surface, size: draft.size }, () => setMode('view'));
           }}
         >
           <TextField label="Court name" id={`name-${court.id}`} className="min-w-40 flex-1" value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} error={save.error?.fieldErrors.name} />
           <TextField label="Price per hour (₹)" id={`price-${court.id}`} className="w-40" type="number" min="10" step="1" value={draft.price} onChange={(e) => setDraft((d) => ({ ...d, price: e.target.value }))} error={save.error?.fieldErrors.pricePerHour} />
+          <TextField label="Surface (optional)" id={`surface-${court.id}`} className="min-w-48 flex-1" value={draft.surface} onChange={(e) => setDraft((d) => ({ ...d, surface: e.target.value }))} error={save.error?.fieldErrors.surface} placeholder="Artificial grass" />
+          <TextField label="Size (optional)" id={`size-${court.id}`} className="w-44" value={draft.size} onChange={(e) => setDraft((d) => ({ ...d, size: e.target.value }))} error={save.error?.fieldErrors.size} placeholder="100 ft × 60 ft" />
           <div className="flex gap-2">
             <Button type="submit" loading={save.isPending}>Save</Button>
             <Button type="button" variant="ghost" onClick={() => { save.reset(); setMode('view'); }}>Cancel</Button>
@@ -229,6 +234,7 @@ function CourtRow({ court, venueId }) {
             <span className="block truncate font-semibold text-fg">{court.name}</span>
             <span className="text-sm text-subtle">
               {getSport(court.sport).label} · {formatRupees(court.pricePerHour)}/hr
+              {(court.surface || court.size) && ` · ${[court.surface, court.size].filter(Boolean).join(' · ')}`}
               {!court.isActive && <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted">Paused</span>}
             </span>
           </span>
@@ -257,7 +263,7 @@ function CourtRow({ court, venueId }) {
 
 function AddCourt({ venueId }) {
   const save = useVenueMutation(venueId);
-  const empty = { name: '', sport: 'FOOTBALL', price: '' };
+  const empty = { name: '', sport: 'FOOTBALL', price: '', surface: '', size: '' };
   const [form, setForm] = useState(empty);
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   const errors = save.error?.fieldErrors ?? {};
@@ -265,7 +271,7 @@ function AddCourt({ venueId }) {
   const submit = (e) => {
     e.preventDefault();
     save.mutate(
-      { method: 'post', path: `/venues/${venueId}/courts`, body: { name: form.name, sport: form.sport, pricePerHour: toPaise(form.price) } },
+      { method: 'post', path: `/venues/${venueId}/courts`, body: { name: form.name, sport: form.sport, pricePerHour: toPaise(form.price), surface: form.surface, size: form.size } },
       { onSuccess: () => setForm(empty) }
     );
   };
@@ -286,6 +292,10 @@ function AddCourt({ venueId }) {
         </div>
         <TextField label="Price per hour (₹)" id="court-price" type="number" min="10" step="1" value={form.price} onChange={update('price')} error={errors.pricePerHour} placeholder="800" />
         <Button type="submit" className="sm:mt-[26px]" loading={save.isPending}>Add court</Button>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <TextField label="Surface (optional)" id="court-surface" value={form.surface} onChange={update('surface')} error={errors.surface} placeholder="e.g. Artificial grass (FIFA Quality Pro)" />
+        <TextField label="Size (optional)" id="court-size" value={form.size} onChange={update('size')} error={errors.size} placeholder="e.g. 100 ft × 60 ft" />
       </div>
     </form>
   );

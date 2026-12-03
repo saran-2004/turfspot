@@ -39,7 +39,8 @@ model User {
   name         String
   email        String    @unique
   phone        String?
-  passwordHash String
+  passwordHash String?   // null for accounts created with "Continue with Google"
+  googleId     String?   @unique // Google's id for the user ("sub"), set on first Google sign-in
   role         Role      @default(PLAYER)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -58,6 +59,7 @@ model Venue {
   address     String
   images      String[]
   amenities   String[] // e.g. ["Parking", "Washroom", "Floodlights"]
+  rules       String[] @default([]) // house rules shown to players, e.g. ["Turf shoes only", "Arrive 10 minutes early"]
   openHour    Int      @default(6)  // 6 = 06:00
   closeHour   Int      @default(23) // 23 = last slot ends at 23:00
   isApproved  Boolean  @default(false)
@@ -77,6 +79,8 @@ model Court {
   name         String   // e.g. "Court 1", "5-a-side Turf A"
   sport        Sport
   pricePerHour Int      // in paise
+  surface      String?  // optional, e.g. "Artificial grass (FIFA Quality Pro)"
+  size         String?  // optional, e.g. "100 ft × 60 ft"
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 

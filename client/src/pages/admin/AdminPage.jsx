@@ -38,7 +38,7 @@ export default function AdminPage() {
   return (
     <div className="min-h-[70vh] bg-surface-2">
       <DashboardHeader title="Admin" subtitle="Approve venues and keep an eye on the whole platform." tabs={tabs} />
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         {tab === 'overview' && <Overview />}
         {tab === 'venues' && <VenuesTab filters={filters} />}
         {tab === 'bookings' && <BookingsTab filters={filters} />}
@@ -89,7 +89,7 @@ function Overview() {
         <StatTile label="Users" value={stats.users.PLAYER + stats.users.OWNER + stats.users.ADMIN} note={`${plural(stats.users.PLAYER, 'player')} · ${plural(stats.users.OWNER, 'owner')} · ${plural(stats.users.ADMIN, 'admin')}`} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
           <EarningsChart data={data.earningsByDay} title="Platform revenue" subtitle="Last 14 days, by payment date (refunds excluded)" />
         </div>

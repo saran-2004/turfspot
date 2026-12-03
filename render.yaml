@@ -31,3 +31,9 @@ services:
         sync: false # Neon DIRECT connection string (for migrations)
       - key: CLIENT_URL
         sync: false # the Vercel site, e.g. https://turfspot.vercel.app
+      - key: BREVO_API_KEY
+        sync: false # Brevo API key (booking emails); leave empty to skip emails
+      - key: EMAIL_FROM
+        sync: false # sender address verified in Brevo
+      - key: GOOGLE_CLIENT_ID
+        sync: false # "Continue with Google" OAuth Client ID; empty = button hidden

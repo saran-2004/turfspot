@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { register, login, logout, me } from '../controllers/auth.controller.js';
+import { register, login, logout, me, providers, googleLogin } from '../controllers/auth.controller.js';
 import { validate } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
-import { registerSchema, loginSchema } from '../validators/auth.validator.js';
+import { registerSchema, loginSchema, googleLoginSchema } from '../validators/auth.validator.js';
 import { isProd } from '../lib/env.js';
 
 const router = Router();
@@ -20,6 +20,8 @@ const authLimiter = rateLimit({
 
 router.post('/register', authLimiter, validate({ body: registerSchema }), register);
 router.post('/login', authLimiter, validate({ body: loginSchema }), login);
+router.post('/google', authLimiter, validate({ body: googleLoginSchema }), googleLogin);
+router.get('/providers', providers);
 router.post('/logout', logout);
 router.get('/me', requireAuth, me);
 

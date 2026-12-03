@@ -281,6 +281,7 @@ async function main() {
   expectStatus('cannot create an order for an expired booking', orderExpired, 409);
 
   await dashboards(player, owner, futureDate);
+  await googleSignIn();
 }
 
 // ---- Part E: owner dashboard + admin panel (Step 6) ----
@@ -371,6 +372,36 @@ async function dashboards(player, owner, futureDate) {
   const owners = await admin('GET', '/admin/users?role=owner');
   expectStatus('admin lists owners', owners, 200);
   check('only owners, no password hashes', owners.data?.users?.every((u) => u.role === 'OWNER' && !('passwordHash' in u)));
+}
+
+// Part F: "Continue with Google". A real Google token can't be made in a script,
+// so this checks the guards: config endpoint, validation, fake tokens rejected,
+// and Google-only accounts (no password) can't be logged into with a password.
+async function googleSignIn() {
+  section('Part F: Google sign-in guards');
+  const guest = makeClient();
+  const providers = await guest('GET', '/auth/providers');
+  expectStatus('providers endpoint', providers, 200);
+  const clientId = providers.data?.google?.clientId;
+  check(`google is ${clientId ? 'on' : 'off'} and well-formed`, providers.data?.google === null || clientId?.endsWith('.apps.googleusercontent.com'));
+
+  expectStatus('missing credential -> 400', await guest('POST', '/auth/google', {}), 400);
+  expectStatus("admin role can't be requested -> 400", await guest('POST', '/auth/google', { credential: 'x'.repeat(40), role: 'ADMIN' }), 400);
+  expectStatus(
+    `fake token -> ${clientId ? "401 (rejected by Google's check)" : '503 (not set up)'}`,
+    await guest('POST', '/auth/google', { credential: `${'a'.repeat(30)}.${'b'.repeat(30)}.${'c'.repeat(30)}` }),
+    clientId ? 401 : 503
+  );
+
+  // An account created by Google has passwordHash = null
+  const email = 'google-only-smoke@example.com';
+  await prisma.user.deleteMany({ where: { email } });
+  await prisma.user.create({ data: { email, name: 'Google Only', googleId: 'smoke-test-google-sub' } });
+  try {
+    expectStatus('password login to a Google-only account -> 401', await guest('POST', '/auth/login', { email, password: 'anything123' }), 401);
+  } finally {
+    await prisma.user.deleteMany({ where: { email } });
+  }
 }
 
 try {

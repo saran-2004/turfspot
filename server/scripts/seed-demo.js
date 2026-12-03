@@ -161,6 +161,36 @@ const VENUES = [
   },
 ];
 
+// Demo court details (standard regulation sizes) and house rules.
+// Only DEMO data: real owners type their own in the venue editor.
+const COURT_DETAILS = {
+  FOOTBALL: (name) => ({
+    surface: 'Artificial grass (FIFA Quality Pro)',
+    size: /7/.test(name) ? '150 ft × 90 ft' : '100 ft × 60 ft',
+  }),
+  CRICKET: (name) =>
+    /net/i.test(name)
+      ? { surface: 'Matting wicket on artificial turf', size: '66 ft net lane' }
+      : { surface: 'Artificial turf with matting pitch', size: '90 ft × 60 ft' },
+  BADMINTON: () => ({ surface: 'Synthetic mat on wooden floor', size: '44 ft × 20 ft' }),
+  TENNIS: () => ({ surface: 'Acrylic hard court', size: '78 ft × 36 ft' }),
+  PICKLEBALL: () => ({ surface: 'Acrylic hard court', size: '44 ft × 20 ft' }),
+  BASKETBALL: () => ({ surface: 'Acrylic-coated concrete', size: '94 ft × 50 ft' }),
+  VOLLEYBALL: () => ({ surface: 'Beach sand', size: '59 ft × 29.5 ft' }),
+};
+const courtDetails = (court) => COURT_DETAILS[court.sport]?.(court.name) ?? {};
+
+function demoRules(sports) {
+  const rules = ['Please arrive 10 minutes before your slot.'];
+  if (sports.includes('FOOTBALL')) rules.push('Turf shoes or moulded studs only. No metal studs.');
+  if (sports.some((s) => ['BADMINTON', 'TENNIS', 'PICKLEBALL', 'BASKETBALL'].includes(s))) {
+    rules.push('Non-marking sports shoes only on the courts.');
+  }
+  rules.push('Bring your own racket, bat or ball. Bibs are free at the front desk.');
+  rules.push('No food, smoking or glass bottles on the playing area.');
+  return rules;
+}
+
 async function main() {
   if (isProd && process.env.ALLOW_DEMO_SEED !== 'true') {
     throw new Error('Refusing to seed in production. Set ALLOW_DEMO_SEED=true if you really mean it.');
@@ -172,9 +202,25 @@ async function main() {
 
   let created = 0;
   let photosAdded = 0;
+  let detailsAdded = 0;
   for (const { courts, ...venue } of VENUES) {
-    const exists = await prisma.venue.findFirst({ where: { ownerId: owner.id, name: venue.name } });
+    const exists = await prisma.venue.findFirst({
+      where: { ownerId: owner.id, name: venue.name },
+      include: { courts: true },
+    });
     if (exists) {
+      // Fill the newer optional fields once, only where they are still empty
+      let filled = false;
+      if (exists.rules.length === 0) {
+        await prisma.venue.update({ where: { id: exists.id }, data: { rules: demoRules(courts.map((c) => c.sport)) } });
+        filled = true;
+      }
+      for (const c of exists.courts.filter((c) => !c.surface && !c.size)) {
+        await prisma.court.update({ where: { id: c.id }, data: courtDetails(c) });
+        filled = true;
+      }
+      if (filled) detailsAdded++;
+
       // Venues seeded before photos existed: add the photos once (never overwrite an owner's own)
       if (exists.images.length === 0 && venue.images.length > 0) {
         await prisma.venue.update({ where: { id: exists.id }, data: { images: venue.images } });
@@ -186,12 +232,18 @@ async function main() {
       continue;
     }
     await prisma.venue.create({
-      data: { ...venue, ownerId: owner.id, isApproved: true, courts: { create: courts } },
+      data: {
+        ...venue,
+        rules: demoRules(courts.map((c) => c.sport)),
+        ownerId: owner.id,
+        isApproved: true,
+        courts: { create: courts.map((c) => ({ ...c, ...courtDetails(c) })) },
+      },
     });
     created++;
     console.log(`  ✅ ${venue.name}, ${venue.city} (${courts.length} court${courts.length > 1 ? 's' : ''})`);
   }
-  console.log(`\nDone: ${created} venue(s) created, photos added to ${photosAdded} existing venue(s).`);
+  console.log(`\nDone: ${created} venue(s) created, photos added to ${photosAdded}, court details/rules added to ${detailsAdded} existing venue(s).`);
 }
 
 try {

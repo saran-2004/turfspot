@@ -49,6 +49,26 @@ export function useRegister() {
   });
 }
 
+// "Continue with Google": send Google's ID token to our server, which checks it
+// and logs in (or creates the account). Same { user } answer as login.
+export function useGoogleLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ credential, role }) => api.post('/auth/google', { credential, role }),
+    onSuccess: (data) => queryClient.setQueryData(ME_KEY, data.user),
+  });
+}
+
+// Which extra sign-in options the server has switched on ({ google: { clientId } | null })
+export function useAuthProviders() {
+  return useQuery({
+    queryKey: ['auth-providers'],
+    queryFn: () => api.get('/auth/providers'),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({

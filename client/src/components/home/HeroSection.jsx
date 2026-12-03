@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Building2, ChevronLeft, ChevronRight, MapPin, Trophy } from 'lucide-react';
 import { useCities, useVenues } from '../../hooks/useVenues.js';
 import { FEATURED_SPORTS, SPORTS } from '../../lib/sports.js';
 import BookingSearch from '../BookingSearch.jsx';
 import CrossfadeImage, { preloadImages } from '../CrossfadeImage.jsx';
 import SportIcon from '../SportIcon.jsx';
 
-// Marketplace hero (like Playo / Airbnb):
-//   left  - headline, the search form (the main action), popular sport chips, live numbers
-//   right - a sports photo that rotates through football, cricket, tennis, pickleball
-//           (crossfade, never blank). Pointing at a sport chip previews that sport's
-//           photo; the dots under the photo pick one and pause the rotation.
-// Phones: one column; the photo sits under the search and is shorter.
+// Home hero: a full-width sports photo that rotates through football, cricket,
+// tennis and pickleball (crossfade, never blank), darkened on the left so the
+// white headline, search card, sport chips and live numbers read on top.
+// Bottom right: caption of the photo on screen + arrows and dots.
+// Pointing at a sport chip previews its photo; arrows/dots pin one (Resume restarts).
+// The hero fills the screen below the navbar (100svh minus the bar's height);
+// the next section starts after it.
 
 const AUTOPLAY_MS = 6000;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -26,23 +28,26 @@ function useTabVisible() {
   return visible;
 }
 
-// Real numbers from the API: approved venues and cities
+// Real numbers from the API (approved venues, cities), shown as small metric badges
 function Stats() {
   const { data: venues } = useVenues({ page: 1, limit: 1 });
   const { data: cities } = useCities();
   const items = [
-    [venues?.pagination.total, 'venues'],
-    [cities?.length, 'cities'],
-    [SPORTS.length, 'sports'],
+    { icon: Building2, value: venues?.pagination.total, label: 'venues' },
+    { icon: MapPin, value: cities?.length, label: 'cities' },
+    { icon: Trophy, value: SPORTS.length, label: 'sports' },
   ];
   return (
-    <dl className="mt-8 flex gap-8 border-t border-line pt-6">
-      {items.map(([value, label]) => (
-        <div key={label}>
+    <dl className="mt-6 flex flex-wrap gap-2.5">
+      {items.map(({ icon: Icon, value, label }) => (
+        <div key={label} className="inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-white/10 py-1.5 pl-1.5 pr-4 backdrop-blur">
+          <span className="grid size-8 place-items-center rounded-full bg-emerald-500 text-white">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
           <dt className="sr-only">{label}</dt>
-          <dd className="text-2xl font-bold text-fg">
-            {value ?? '–'}
-            <span className="ml-1.5 text-sm font-medium text-subtle">{label}</span>
+          <dd className="text-sm text-white/75">
+            <span className="mr-1 font-display text-xl font-extrabold tabular-nums text-white">{value ?? '–'}</span>
+            {label}
           </dd>
         </div>
       ))}
@@ -97,6 +102,11 @@ export default function HeroSection() {
     setSelected(value);
     setAutoIndex(FEATURED_SPORTS.findIndex((s) => s.value === value));
   };
+  // Arrows: previous / next photo (pins it, like the dots)
+  const step = (dir) => {
+    const i = FEATURED_SPORTS.findIndex((s) => s.value === shownValue);
+    pick(FEATURED_SPORTS[(i + dir + FEATURED_SPORTS.length) % FEATURED_SPORTS.length].value);
+  };
 
   const search = (values) => {
     const out = new URLSearchParams();
@@ -105,26 +115,43 @@ export default function HeroSection() {
   };
 
   return (
-    <section className="border-b border-line bg-gradient-to-b from-brand-50 to-white" aria-label="Find and book a sports venue">
-      <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14 lg:py-16">
-        {/* ---------- Text + search ---------- */}
-        <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white px-3 py-1 text-xs font-semibold text-brand-700">
+    <section
+      className="relative isolate flex min-h-[calc(100svh-4rem)] items-center overflow-hidden bg-forest-950 lg:min-h-[calc(100svh-5rem)]"
+      aria-label="Find and book a sports venue"
+    >
+      {/* Full-width rotating photo behind everything (crossfade, never blank) */}
+      <CrossfadeImage
+        src={wanted.hero}
+        focus={wanted.focus}
+        onShown={handleShown}
+        alt={`${shown.label} at a TurfSpot venue`}
+        kenBurns={animate}
+        priority
+        className="absolute! inset-0 -z-10"
+        placeholder={<div className={`absolute inset-0 bg-gradient-to-br ${wanted.cover}`} />}
+      />
+      {/* Dark overlays: strong on the left (text side), plus the bottom edge */}
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/55 to-black/10" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/10 to-transparent" aria-hidden="true" />
+
+      <div className="relative mx-auto flex w-full max-w-7xl flex-col justify-center self-stretch px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
+        <div className="max-w-2xl">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-white backdrop-blur">
             <span className="relative flex size-2">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-400 opacity-60" />
-              <span className="relative inline-flex size-2 rounded-full bg-brand-500" />
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
             </span>
             Live slot availability
           </p>
-          <h1 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-tight text-fg sm:text-5xl xl:text-[3.5rem]">
-            Book sports venues <em className="text-brand-500">near you</em>
+          <h1 className="mt-4 text-4xl font-extrabold leading-[1.05] text-white sm:text-5xl xl:text-[3.75rem]">
+            Book sports venues <em className="text-emerald-400">near you</em>
           </h1>
-          <p className="mt-4 max-w-xl text-base text-muted sm:text-lg">
+          <p className="mt-3 max-w-xl text-base text-white/80 sm:text-lg">
             Football turfs, cricket nets, tennis and pickleball courts. See open slots, pay online and play.
           </p>
 
           <div
-            className="mt-7"
+            className="mt-6"
             onFocusCapture={() => setFormActive(true)}
             onBlurCapture={(e) => !e.currentTarget.contains(e.relatedTarget) && setFormActive(false)}
           >
@@ -133,7 +160,7 @@ export default function HeroSection() {
 
           {/* Popular sports: pointing at one previews its photo, clicking searches it */}
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-sm text-subtle">Popular:</span>
+            <span className="mr-1 text-sm text-white/70">Popular:</span>
             {FEATURED_SPORTS.map((s) => (
               <Link
                 key={s.value}
@@ -142,8 +169,8 @@ export default function HeroSection() {
                 onMouseLeave={() => setHovered(null)}
                 onFocus={() => setHovered(s.value)}
                 onBlur={() => setHovered(null)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition ${
-                  s.value === shownValue ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-line bg-white text-muted hover:border-brand-300 hover:text-fg'
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium backdrop-blur transition ${
+                  s.value === shownValue ? 'border-emerald-400 bg-emerald-500 text-white' : 'border-white/25 bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <SportIcon sport={s.value} className="size-4" />
@@ -155,59 +182,53 @@ export default function HeroSection() {
           <Stats />
         </div>
 
-        {/* ---------- Rotating photo ---------- */}
-        <div className="min-w-0">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-forest-800 shadow-lift lg:aspect-[4/5] lg:max-h-[min(560px,72vh)] lg:w-full">
-            <CrossfadeImage
-              src={wanted.hero}
-              focus={wanted.focus}
-              onShown={handleShown}
-              alt={`${shown.label} at a TurfSpot venue`}
-              kenBurns={animate}
-              priority
-              className="absolute! inset-0"
-              placeholder={<div className={`absolute inset-0 bg-gradient-to-br ${wanted.cover}`} />}
-            />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" aria-hidden="true" />
-
-            {/* Caption card */}
-            <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 sm:inset-x-5 sm:bottom-5">
-              <div key={shown.value} className="animate-fade-up rounded-2xl bg-white/95 px-4 py-3 shadow-card backdrop-blur">
-                <p className="flex items-center gap-2 text-sm font-bold text-fg">
-                  <SportIcon sport={shown.value} className="size-4 text-brand-500" />
-                  {shown.label}
-                </p>
-                <p className="mt-0.5 text-xs text-muted">{shown.place} · {shown.session}</p>
-              </div>
-            </div>
+        {/* Bottom right: what's on the photo + arrows and dots */}
+        <div className="mt-8 flex flex-col items-start gap-3 lg:absolute lg:bottom-10 lg:right-8 lg:mt-0 lg:items-end">
+          <div key={shown.value} className="hidden animate-fade-up rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-white shadow-lg backdrop-blur-md sm:block">
+            <p className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-wide">
+              <span className="grid size-7 place-items-center rounded-lg bg-emerald-500">
+                <SportIcon sport={shown.value} className="size-4" />
+              </span>
+              {shown.label}
+              <span className="font-sans text-sm font-medium normal-case tracking-normal text-white/80">· {shown.place}</span>
+            </p>
+            <p className="mt-1 text-xs text-white/75">{shown.session}</p>
           </div>
 
-          {/* Dots: pick a sport (pauses the rotation); the active one fills up while playing */}
-          <div className="mt-4 flex items-center justify-center gap-2" role="tablist" aria-label="Choose a photo">
-            {FEATURED_SPORTS.map((s, i) => {
-              const active = s.value === shownValue;
-              return (
-                <button
-                  key={s.value}
-                  role="tab"
-                  aria-selected={active}
-                  aria-label={s.label}
-                  onClick={() => pick(s.value)}
-                  className={`relative h-2 overflow-hidden rounded-full transition-all duration-300 ${active ? 'w-10 bg-brand-200' : 'w-2 bg-line hover:bg-sage-400'}`}
-                >
-                  {active && (
-                    <span
-                      key={playing ? autoIndex : 'still'}
-                      className={`absolute inset-0 origin-left rounded-full bg-brand-500 ${playing ? 'animate-progress' : ''}`}
-                      style={playing ? { animationDuration: `${AUTOPLAY_MS}ms` } : undefined}
-                    />
-                  )}
-                  <span className="sr-only">{i + 1}</span>
-                </button>
-              );
-            })}
+          {/* Arrows + dots: pick a photo (pauses the rotation); the active dot fills up while playing */}
+          <div className="flex items-center gap-3">
+            <ArrowButton label="Previous photo" onClick={() => step(-1)}>
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </ArrowButton>
+            <div className="flex items-center gap-2" role="tablist" aria-label="Choose a photo">
+              {FEATURED_SPORTS.map((s, i) => {
+                const active = s.value === shownValue;
+                return (
+                  <button
+                    key={s.value}
+                    role="tab"
+                    aria-selected={active}
+                    aria-label={s.label}
+                    onClick={() => pick(s.value)}
+                    className={`relative h-2 overflow-hidden rounded-full transition-all duration-300 ${active ? 'w-10 bg-white/30' : 'w-2 bg-white/40 hover:bg-white/70'}`}
+                  >
+                    {active && (
+                      <span
+                        key={playing ? autoIndex : 'still'}
+                        className={`absolute inset-0 origin-left rounded-full bg-emerald-400 ${playing ? 'animate-progress' : ''}`}
+                        style={playing ? { animationDuration: `${AUTOPLAY_MS}ms` } : undefined}
+                      />
+                    )}
+                    <span className="sr-only">{i + 1}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <ArrowButton label="Next photo" onClick={() => step(1)}>
+              <ChevronRight className="size-5" aria-hidden="true" />
+            </ArrowButton>
             {selected && animate && (
-              <button onClick={() => setSelected(null)} className="ml-2 text-xs font-semibold text-link hover:underline">
+              <button onClick={() => setSelected(null)} className="text-xs font-semibold text-white underline-offset-2 hover:underline">
                 Resume
               </button>
             )}
@@ -215,5 +236,18 @@ export default function HeroSection() {
         </div>
       </div>
     </section>
+  );
+}
+
+function ArrowButton({ label, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="grid size-9 place-items-center rounded-full border border-white/25 bg-white/10 text-white backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/25"
+    >
+      {children}
+    </button>
   );
 }

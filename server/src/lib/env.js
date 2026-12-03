@@ -19,6 +19,14 @@ const envSchema = z.object({
   // How many proxies sit in front of the app. Render alone = 1.
   // Vercel rewrite -> Render = 2 (so req.ip is the player's IP, not Vercel's).
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  // Emails (Brevo). Set BOTH the API key and a sender address you verified in
+  // Brevo, or NEITHER (development then prints emails to the terminal).
+  BREVO_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  EMAIL_FROM_NAME: z.string().trim().min(1).default('TurfSpot'),
+  // "Continue with Google": the OAuth Client ID from Google Cloud (ends with
+  // .apps.googleusercontent.com). Public, not a secret. Not set = button hidden.
+  GOOGLE_CLIENT_ID: z.string().optional(),
 })
   // Empty lines like "RAZORPAY_KEY_ID=" count as not set
   .transform((e) => ({
@@ -26,10 +34,25 @@ const envSchema = z.object({
     RAZORPAY_KEY_ID: e.RAZORPAY_KEY_ID?.trim() || undefined,
     RAZORPAY_KEY_SECRET: e.RAZORPAY_KEY_SECRET?.trim() || undefined,
     DEMO_PAYMENTS: e.DEMO_PAYMENTS === 'true',
+    BREVO_API_KEY: e.BREVO_API_KEY?.trim() || undefined,
+    EMAIL_FROM: e.EMAIL_FROM?.trim() || undefined,
+    GOOGLE_CLIENT_ID: e.GOOGLE_CLIENT_ID?.trim() || undefined,
   }))
   .refine((e) => Boolean(e.RAZORPAY_KEY_ID) === Boolean(e.RAZORPAY_KEY_SECRET), {
     message: 'Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither (mock payments in development)',
     path: ['RAZORPAY_KEY_SECRET'],
+  })
+  .refine((e) => Boolean(e.BREVO_API_KEY) === Boolean(e.EMAIL_FROM), {
+    message: 'Set both BREVO_API_KEY and EMAIL_FROM (your verified Brevo sender), or neither',
+    path: ['EMAIL_FROM'],
+  })
+  .refine((e) => !e.GOOGLE_CLIENT_ID || e.GOOGLE_CLIENT_ID.endsWith('.apps.googleusercontent.com'), {
+    message: 'GOOGLE_CLIENT_ID should end with .apps.googleusercontent.com (use the Client ID, not the secret)',
+    path: ['GOOGLE_CLIENT_ID'],
+  })
+  .refine((e) => !e.EMAIL_FROM || z.string().email().safeParse(e.EMAIL_FROM).success, {
+    message: 'EMAIL_FROM must be an email address',
+    path: ['EMAIL_FROM'],
   });
 
 const parsed = envSchema.safeParse(process.env);

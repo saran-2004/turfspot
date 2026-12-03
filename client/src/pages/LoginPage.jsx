@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { homeFor, useCurrentUser, useLogin } from '../hooks/useAuth.js';
 import AuthCard from '../components/AuthCard.jsx';
+import GoogleSignInButton from '../components/GoogleSignInButton.jsx';
 import { Alert, Button, TextField } from '../components/ui.jsx';
 
 export default function LoginPage() {
@@ -74,6 +75,11 @@ export default function LoginPage() {
           Log in
         </Button>
       </form>
+
+      {/* New Google users become players; owners pick their type on the register page */}
+      <div className="mt-5">
+        <GoogleSignInButton text="continue_with" onSuccess={(u) => navigate(from ?? homeFor(u), { replace: true })} />
+      </div>
 
       {demoPassword && (
         <div className="mt-6 border-t border-line pt-5">

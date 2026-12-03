@@ -58,91 +58,98 @@ export default function ExplorePage() {
   const shownTotal = useCountUp(total);
   const hasFilters = Boolean(filters.city || filters.sport || filters.q || filters.hour);
   const clear = () => update({ city: '', sport: '', q: '', hour: '' });
+  // Header photo follows the chosen sport (football by default)
+  const headerPhoto = getSport(filters.sport || 'FOOTBALL').photo ?? getSport('FOOTBALL').photo;
 
   return (
     <>
-      {/* Header with search */}
-      <section className="border-b border-line bg-gradient-to-b from-brand-50 to-white">
-        <div className="mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 sm:pt-10">
-          <h1 className="text-3xl font-extrabold tracking-tight text-fg sm:text-4xl">Find a venue</h1>
-          <p className="mt-1.5 text-muted">Search by city, sport, date and time. Only venues with free courts are shown for a chosen time.</p>
-          <div className="mt-6">
-            <BookingSearch initial={filters} onSubmit={(v) => update(v)} showName submitLabel="Search" />
-          </div>
-          {/* Quick sport filters: click again to remove */}
-          <div className="mt-4 flex flex-wrap gap-2" aria-label="Filter by sport">
-            {FEATURED_SPORTS.map((s) => {
-              const value = s.value.toLowerCase();
-              const active = filters.sport === value;
-              return (
-                <button
-                  key={s.value}
-                  onClick={() => update({ sport: active ? '' : value })}
-                  aria-pressed={active}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
-                    active ? 'border-brand-500 bg-brand-500 text-white' : 'border-line bg-white text-muted hover:border-brand-300 hover:text-fg'
-                  }`}
-                >
-                  <SportIcon sport={s.value} className="size-4" />
-                  {s.label}
-                </button>
-              );
-            })}
-          </div>
+      {/* Header: short dark photo band (same look as the home hero) */}
+      <section className="relative isolate overflow-hidden bg-forest-950">
+        {headerPhoto && <img src={headerPhoto} alt="" className="absolute inset-0 -z-10 size-full object-cover object-[50%_45%] opacity-60" />}
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/60 to-black/20" aria-hidden="true" />
+        <div className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+          <h1 className="text-3xl font-extrabold text-white sm:text-4xl lg:text-5xl">Find a venue</h1>
+          <p className="mt-1.5 max-w-2xl text-white/80">Search by city, sport, date and time. Only venues with free courts are shown for a chosen time.</p>
         </div>
       </section>
 
-      {/* Results */}
-      <section ref={resultsRef} className="mx-auto max-w-7xl scroll-mt-20 px-4 py-8 sm:px-6 sm:py-10" aria-labelledby="results-heading">
-        <Reveal className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
-          <div>
-            <h2 id="results-heading" className="text-xl font-bold tracking-tight text-fg sm:text-2xl">
-              {isPending ? 'Finding turfs…' : resultsTitle(shownTotal, filters)}
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              {formatDateLabel(filters.date)}
-              {filters.hour ? ` · free at ${formatHour(Number(filters.hour))}` : ' · showing free slots for the day'}
-            </p>
-          </div>
-          {hasFilters && (
-            <button onClick={clear} className="text-sm font-semibold text-link hover:underline">
-              Clear filters
-            </button>
-          )}
-        </Reveal>
+      {/* Search card overlapping the header's bottom edge, then results on soft grey */}
+      <div className="bg-surface-2">
+        <div className="relative z-10 mx-auto -mt-10 max-w-7xl px-4 sm:px-6 lg:px-8">
+          <BookingSearch initial={filters} onSubmit={(v) => update(v)} showName submitLabel="Search" className="shadow-xl shadow-slate-900/10" />
+        </div>
 
-        {isError ? (
-          <div className="space-y-3">
-            <Alert>{error.message}</Alert>
-            <Button variant="secondary" onClick={() => refetch()}>Try again</Button>
-          </div>
-        ) : isPending ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 6 }, (_, i) => <VenueCardSkeleton key={i} />)}
-          </div>
-        ) : total === 0 ? (
-          <div className="rounded-2xl border border-dashed border-line bg-surface-2 px-6 py-16 text-center">
-            <h3 className="text-xl font-bold text-fg">No venues match</h3>
-            <p className="mt-2 text-sm text-muted">
-              {filters.hour ? 'Nothing is free at that time. Try another hour or date.' : 'Try another city or sport, or clear the filters.'}
-            </p>
-            {hasFilters && (
-              <Button variant="secondary" className="mt-5" onClick={clear}>
-                Clear filters
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className={`grid grid-cols-1 gap-5 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${isPlaceholderData ? 'opacity-50' : ''}`}>
-              {data.venues.map((venue, i) => (
-                <VenueCard key={venue.id} venue={venue} index={i} date={filters.date} hour={filters.hour} />
-              ))}
+        <section ref={resultsRef} className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-10 pt-6 sm:px-6 lg:scroll-mt-24 lg:px-8" aria-labelledby="results-heading">
+          <Reveal className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <div>
+              <h2 id="results-heading" className="text-xl font-bold text-fg sm:text-2xl">
+                {isPending ? 'Finding turfs…' : resultsTitle(shownTotal, filters)}
+              </h2>
+              <p className="mt-0.5 text-sm text-muted">
+                {formatDateLabel(filters.date)}
+                {filters.hour ? ` · free at ${formatHour(Number(filters.hour))}` : ' · showing free slots for the day'}
+              </p>
             </div>
-            <Pagination page={filters.page} totalPages={data.pagination.totalPages} onPageChange={goToPage} />
-          </>
-        )}
-      </section>
+            {/* Quick sport filters: click again to remove */}
+            <div className="flex flex-wrap items-center gap-2" aria-label="Filter by sport">
+              {FEATURED_SPORTS.map((s) => {
+                const value = s.value.toLowerCase();
+                const active = filters.sport === value;
+                return (
+                  <button
+                    key={s.value}
+                    onClick={() => update({ sport: active ? '' : value })}
+                    aria-pressed={active}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+                      active ? 'border-brand-500 bg-brand-500 text-white' : 'border-slate-200 bg-white text-muted hover:border-brand-300 hover:text-fg'
+                    }`}
+                  >
+                    <SportIcon sport={s.value} className="size-4" />
+                    {s.label}
+                  </button>
+                );
+              })}
+              {hasFilters && (
+                <button onClick={clear} className="ml-1 text-sm font-semibold text-link hover:underline">
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </Reveal>
+
+          {isError ? (
+            <div className="space-y-3">
+              <Alert>{error.message}</Alert>
+              <Button variant="secondary" onClick={() => refetch()}>Try again</Button>
+            </div>
+          ) : isPending ? (
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }, (_, i) => <VenueCardSkeleton key={i} />)}
+            </div>
+          ) : total === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+              <h3 className="text-xl font-bold text-fg">No venues match</h3>
+              <p className="mt-2 text-sm text-muted">
+                {filters.hour ? 'Nothing is free at that time. Try another hour or date.' : 'Try another city or sport, or clear the filters.'}
+              </p>
+              {hasFilters && (
+                <Button variant="secondary" className="mt-5" onClick={clear}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className={`grid grid-cols-1 gap-5 transition-opacity sm:grid-cols-2 lg:grid-cols-3 ${isPlaceholderData ? 'opacity-50' : ''}`}>
+                {data.venues.map((venue, i) => (
+                  <VenueCard key={venue.id} venue={venue} index={i} date={filters.date} hour={filters.hour} />
+                ))}
+              </div>
+              <Pagination page={filters.page} totalPages={data.pagination.totalPages} onPageChange={goToPage} />
+            </>
+          )}
+        </section>
+      </div>
     </>
   );
 }

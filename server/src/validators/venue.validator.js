@@ -10,6 +10,8 @@ const venueFields = z.object({
   address: z.string().trim().min(5, 'Address is required').max(300),
   images: z.array(z.string().trim().url('Each image must be a valid URL')).max(10).default([]),
   amenities: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  // House rules shown to players (e.g. "Turf shoes only, no metal studs")
+  rules: z.array(z.string().trim().min(1).max(160)).max(15).default([]),
   openHour: z.number().int().min(0).max(23).default(6),
   // closeHour 24 = open till midnight; last slot is 23:00-24:00
   closeHour: z.number().int().min(1).max(24).default(23),

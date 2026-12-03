@@ -4,13 +4,13 @@ import { useBooking, useCancelBooking } from '../hooks/useBookings.js';
 import { formatCountdown, useCountdown } from '../hooks/useCountdown.js';
 import { usePayBooking, usePaymentMode } from '../hooks/usePayment.js';
 import { formatLongDate } from '../lib/dates.js';
+import { CANCEL_CUTOFF_HOURS, HOLD_MINUTES } from '../lib/policy.js';
 import { formatHour, formatRupees } from '../lib/format.js';
 import { getSport } from '../lib/sports.js';
 import BookingStatusBadge from '../components/BookingStatusBadge.jsx';
 import SportIcon from '../components/SportIcon.jsx';
 import { Alert, Button, PageLoader } from '../components/ui.jsx';
 
-const CANCEL_CUTOFF_HOURS = 6; // keep in sync with PLAYER_CANCEL_CUTOFF_HOURS on the server
 
 // Under the Pay button, per payment mode (GET /api/health)
 const PAYMENT_NOTE = {
@@ -81,7 +81,7 @@ export default function BookingPage() {
         <Link to="/bookings" className="text-sm font-semibold text-link hover:underline">← My bookings</Link>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-fg sm:text-3xl">{TITLES[booking.status] ?? 'Booking'}</h1>
+          <h1 className="text-3xl font-extrabold text-fg sm:text-4xl lg:text-5xl">{TITLES[booking.status] ?? 'Booking'}</h1>
           <BookingStatusBadge status={booking.status} />
         </div>
 
@@ -176,7 +176,7 @@ export default function BookingPage() {
 
             {booking.status === 'EXPIRED' && (
               <InfoBox>
-                <p>Payment wasn't completed within 10 minutes, so the slots were released.</p>
+                <p>Payment wasn't completed within {HOLD_MINUTES} minutes, so the slots were released.</p>
                 {booking.refundAmount > 0 && <p className="mt-1">A refund of {formatRupees(booking.refundAmount)} for the late payment has been started.</p>}
                 <BookAgain to={againUrl} />
               </InfoBox>

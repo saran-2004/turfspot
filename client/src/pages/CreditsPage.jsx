@@ -6,7 +6,7 @@ import Reveal from '../components/Reveal.jsx';
 export default function CreditsPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
-      <h1 className="text-3xl font-bold tracking-tight text-fg">Photo credits</h1>
+      <h1 className="text-3xl font-bold text-fg">Photo credits</h1>
       <p className="mt-2 text-muted">
         Demo venue photos are from Wikimedia Commons and used under their free licences. Thank you to the photographers.
       </p>

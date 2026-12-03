@@ -7,13 +7,14 @@ import paymentRoutes from './payment.routes.js';
 import ownerRoutes from './owner.routes.js';
 import adminRoutes from './admin.routes.js';
 import { paymentMode } from '../lib/razorpay.js';
+import { emailMode } from '../lib/email.js';
 
 // All API routes are mounted here under /api.
 const router = Router();
 
 // Also tells the frontend how payments work ('mock' = demo, 'razorpay', 'disabled')
 router.get('/health', (req, res) => {
-  res.json({ success: true, status: 'ok', payments: paymentMode, time: new Date().toISOString() });
+  res.json({ success: true, status: 'ok', payments: paymentMode, email: emailMode, time: new Date().toISOString() });
 });
 
 router.use('/auth', authRoutes);

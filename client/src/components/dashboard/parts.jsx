@@ -17,10 +17,10 @@ export function StatTile({ label, value, note, tone = 'default' }) {
 export function DashboardHeader({ title, subtitle, tabs = [], action }) {
   return (
     <div className="border-b border-line bg-surface">
-      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-fg sm:text-3xl">{title}</h1>
+            <h1 className="text-3xl font-extrabold text-fg sm:text-4xl lg:text-5xl">{title}</h1>
             {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
           </div>
           {action}
