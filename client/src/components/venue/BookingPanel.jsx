@@ -221,28 +221,29 @@ export default function BookingPanel({ venue }) {
               </>
             )}
           </fieldset>
+        </div>
+      )}
 
-          {/* 4. Summary + book */}
-          <div className="rounded-xl bg-surface-2 p-4">
-            {selection ? (
-              <>
-                <p className="text-sm font-semibold text-fg">
+      {/* 4. Summary + book: a footer that stays stuck to the bottom while you scroll
+          the slots (inside the card's own scroll area on laptops, at the bottom of
+          the screen on phones), so "Continue to payment" is always in view. */}
+      {courts.length > 0 && (
+        <div className="sticky bottom-0 z-10 space-y-3 rounded-b-3xl border-t border-line bg-surface/95 p-4 shadow-[0_-8px_20px_-12px_rgba(0,0,0,0.25)] backdrop-blur sm:p-5">
+          {selection ? (
+            <div className="flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-fg">
                   {court.name} · {formatDateLabel(date)}
                 </p>
                 <p className="text-sm text-muted">
-                  {formatHour(selection.start)} – {formatHour(selection.end)} ({hours} {hours === 1 ? 'hour' : 'hours'})
+                  {formatHour(selection.start)} – {formatHour(selection.end)} ({hours} {hours === 1 ? 'hour' : 'hours'}) · {formatRupees(court.pricePerHour)}/hr
                 </p>
-                <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
-                  <span className="text-sm text-muted">
-                    {formatRupees(court.pricePerHour)} × {hours}
-                  </span>
-                  <span className="text-xl font-bold text-fg">{formatRupees(court.pricePerHour * hours)}</span>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted">Tap a free slot to start. Tap a later slot to make it longer.</p>
-            )}
-          </div>
+              </div>
+              <span className="shrink-0 font-display text-2xl font-extrabold text-fg">{formatRupees(court.pricePerHour * hours)}</span>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Tap a free slot to start. Tap a later slot to make it longer.</p>
+          )}
 
           {createBooking.error && <Alert>{createBooking.error.message}</Alert>}
 
@@ -251,7 +252,7 @@ export default function BookingPanel({ venue }) {
               <Button className="w-full py-3" disabled={!selection} loading={createBooking.isPending} onClick={book}>
                 {user ? 'Continue to payment' : 'Log in to book'}
               </Button>
-              <p className="mt-2 text-center text-xs text-subtle">Your slots are held for 10 minutes while you pay.</p>
+              <p className="mt-1.5 text-center text-xs text-subtle">Your slots are held for 10 minutes while you pay.</p>
             </div>
           ) : (
             <Alert tone="info">Booking is for player accounts. You're logged in as {user.role.toLowerCase()}.</Alert>
