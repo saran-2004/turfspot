@@ -5,7 +5,7 @@ Browser ──> Vercel (React app, client/)
               │  /api/*  is rewritten (proxied) to Render, so the site and the API
               │  share ONE domain: the login cookie stays first-party (SameSite=Lax)
               ▼
-            Render (Express API, server/)  ──>  Neon Postgres (production branch)
+            Render (Express API, server/)  ──>  Neon Postgres (`live` branch)
 ```
 
 All three run in **Singapore** (Neon `ap-southeast-1`, Render `singapore`), so the
@@ -33,10 +33,14 @@ git push
 
 Use a **separate branch** for production so local testing never touches live data.
 
-1. Neon console → your project → **Branches** → **Create branch**.
-   Name: `production`, parent: `main`. It starts as a copy of your current data
-   (demo venues, test accounts, booking history).
-2. Open the `production` branch → **Connect**. Copy two connection strings:
+1. Neon console → your project (TurfBooking) → **Branches** → **Create branch**.
+   - Name: `live`. (This project's default branch, the one `server/.env` uses for
+     local development, is already called `production`. Optionally rename it to
+     `development` via ⋮ → Rename; its connection string doesn't change.)
+   - **Auto-delete: Never.** The default "After 1 day" would delete the live database.
+   - Parent: the default branch. Option: **Branch data and schema**.
+   It starts as a copy of your current data (demo venues, test accounts, booking history).
+2. Open the `live` branch → **Connect**. Copy two connection strings:
    - **Pooled** (connection pooling ON, host contains `-pooler`): this is `DATABASE_URL`.
      Add `&connect_timeout=15` to the end (Neon wakes up from sleep slowly).
    - **Direct** (pooling OFF): this is `DIRECT_URL`.
@@ -44,8 +48,8 @@ Use a **separate branch** for production so local testing never touches live dat
    public, and it mentions `admin@test.com` / `test1234`. In PowerShell, in `server/`:
 
    ```powershell
-   $env:DATABASE_URL="<production pooled url>"
-   $env:DIRECT_URL="<production direct url>"
+   $env:DATABASE_URL="<live pooled url>"
+   $env:DIRECT_URL="<live direct url>"
    $env:ADMIN_EMAIL="admin@test.com"
    $env:ADMIN_PASSWORD="<a long password only you know>"
    npm run create:admin
@@ -67,8 +71,8 @@ Use a **separate branch** for production so local testing never touches live dat
 1. render.com → **New** → **Blueprint** → connect GitHub → pick the `turfspot` repo.
    Render reads `render.yaml` and shows the service `turfspot-api`.
 2. It asks for the `sync: false` values:
-   - `DATABASE_URL`: production pooled url (with `&connect_timeout=15`)
-   - `DIRECT_URL`: production direct url
+   - `DATABASE_URL`: `live` branch pooled url (with `&connect_timeout=15`)
+   - `DIRECT_URL`: `live` branch direct url
    - `CLIENT_URL`: put `https://example.vercel.app` for now (fixed in step 3)
    - `BREVO_API_KEY` and `EMAIL_FROM`: booking confirmation emails (see below).
      Leave BOTH empty to deploy without emails.
@@ -124,6 +128,6 @@ domain, some inboxes may put the emails in spam; that's normal for a free sender
 - **Redeploys**: every push to `main` redeploys both Render and Vercel automatically.
 - **New migrations** run on the next Render deploy (`prisma migrate deploy`).
 - **Public demo accounts can change data** (e.g. the owner demo can rename a venue).
-  If that happens, fix it from the admin panel or Prisma Studio pointed at the production branch.
+  If that happens, fix it from the admin panel or Prisma Studio pointed at the `live` branch.
 - **Real payments later**: add `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET` (test keys
   `rzp_test_...`) on Render. The health check will then say `"payments":"razorpay"`.
