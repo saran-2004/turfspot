@@ -1,0 +1,13 @@
+# Personal notes and files that don't belong in the public repo
+/claude.md
+/CLAUDE.md
+/*.pdf
+
+# Secrets (also ignored inside server/ and client/)
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
