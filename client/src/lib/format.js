@@ -1,5 +1,5 @@
 // The API sends money in PAISE (integers). Only convert to rupees for display.
-// 80000 -> "₹800", 45050 -> "₹450.50", 160000 -> "₹1,600"
+// 80000 -> "₹800", 45050 -> "₹450.5", 160000 -> "₹1,600"
 const rupees = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',

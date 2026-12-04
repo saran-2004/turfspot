@@ -8,7 +8,8 @@ Express 5 + Prisma + PostgreSQL API for TurfSpot. See the [main README](../READM
 |---|---|
 | `npm run dev` | start the API with auto-restart (http://localhost:5000) |
 | `npm start` | start the API (production) |
-| `npm run test:smoke` | 94 automated API checks (the API must be running) |
+| `npm test` | 62 unit tests (no database needed) |
+| `npm run test:smoke` | 95 automated API checks against the running API and database |
 | `npm run seed:demo` | demo venues + `player@test.com` / `owner@test.com` (development) |
 | `npm run create:admin` | create an admin, or give an existing user the admin role (`ADMIN_EMAIL`, `ADMIN_PASSWORD`) |
 | `npm run prisma:migrate` / `prisma:deploy` | create / apply database migrations |
@@ -75,6 +76,7 @@ src/
   middleware/      auth (requireAuth, optionalAuth, requireRole), validate, errorHandler
   lib/             booking rules, payment + refunds, Razorpay wrapper, email, stats, IST time, env
   jobs/            every minute: expire unpaid holds, retry failed refunds
+test/              unit tests (node:test); setup.js gives them safe settings
 prisma/            schema.prisma + migrations
 scripts/           smoke-test, seed-demo, create-admin
 ```

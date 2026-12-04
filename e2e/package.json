@@ -1,0 +1,14 @@
+{
+  "name": "turfspot-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for TurfSpot (needs the API + client running and Chrome installed)",
+  "scripts": {
+    "test": "node booking-flow.mjs && node owner-admin.mjs",
+    "test:booking": "node booking-flow.mjs",
+    "test:owner-admin": "node owner-admin.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "25.19.0"
+  }
+}

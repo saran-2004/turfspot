@@ -1,5 +1,7 @@
 # TurfSpot
 
+[![CI](https://github.com/saran-2004/turfspot/actions/workflows/ci.yml/badge.svg)](https://github.com/saran-2004/turfspot/actions/workflows/ci.yml)
+
 **Book sports turfs and courts by the hour.** Players find a venue, pick free slots, pay and get a confirmation email. Venue owners manage courts, prices and bookings. Admins approve venues.
 
 A full-stack booking platform in the style of Playo and Hudle, built end to end: React frontend, Express + PostgreSQL API, payments, email and Google sign-in, deployed on Vercel, Render and Neon.
@@ -103,6 +105,8 @@ The frontend calls `/api/...` on its own domain and Vercel forwards those reques
 ## Project structure
 
 ```
+.github/workflows/      CI: unit tests, build, API smoke test, browser tests
+e2e/                    browser tests (puppeteer-core)
 client/                 React app (Vite)
   src/pages/            one file per page (Home, Explore, Venue, Booking, owner/, admin/)
   src/components/       UI pieces (venue/, home/, dashboard/)
@@ -143,12 +147,16 @@ Without Razorpay keys, payments use a built-in mock with the same flow. Without 
 
 ## Tests
 
-`npm run test:smoke` (in `server/`, with the API running) runs 94 automated API checks against a real database. They cover:
-- booking, overlap rejection and slot holds
-- payment signatures (fake and tampered), double payment and late payment with automatic refund
-- the 6-hour cancellation rule
-- owner and admin dashboards and permissions
-- the Google sign-in guards
+Four layers, all automated. GitHub Actions runs every one of them on each push (see the CI badge above), against a fresh PostgreSQL database.
+
+| Layer | Command | What it covers |
+|---|---|---|
+| Server unit tests (62) | `cd server && npm test` | booking date window, India-time helpers, payment signature checks (correct, tampered, replayed), input validation (no ADMIN sign-ups, price limits, max 4 hours), the confirmation email (details, HTML escaping), dashboard earnings per day |
+| Client unit tests (26) | `cd client && npm test` | slot picker rules (tap, stretch, shorten, never across a booked hour, max 4 hours), rupee and hour formatting, India-time dates |
+| API smoke test (95 checks) | `cd server && npm run test:smoke` | the real API and database: booking, double-booking rejection, slot holds and expiry, payments (fake/tampered signatures, double and late payment with automatic refund), the 6-hour cancellation rule, owner and admin permissions, Google sign-in guards |
+| Browser tests (35 checks) | `cd e2e && npm install && npm test` | Chrome clicking through the app: guest picks slots → logs in → pays → my bookings → cancels with refund; owner creates a venue, adds and pauses a court, cancels a paid booking; admin approves the venue; phone widths |
+
+Unit tests need nothing else. The smoke and browser tests need the API (and, for browser tests, the site) running with the demo data: `npm run seed:demo` and `npm run create:admin` in `server/`. They use Node's built-in test runner and puppeteer-core with your installed Chrome (`CHROME_PATH` to point at another browser).
 
 ## Deployment
 

@@ -16,8 +16,13 @@ import { prisma } from '../src/lib/prisma.js';
 import { todayIST, formatDate, addDays, slotStartTime } from '../src/lib/time.js';
 
 const BASE = process.env.API_URL ?? 'http://localhost:5000/api';
-const COURT_ID = process.env.TEST_COURT_ID ?? 'cmwv3egwa0004v02dyx1zs983';
-const VENUE_ID = process.env.TEST_VENUE_ID ?? 'cmwv2z8cb0002v02d33wguphs'; // the venue that owns COURT_ID (its only court)
+// The test books one court of a venue that has ONLY that court, so "the venue
+// disappears from search when the hour is booked" is a clean check.
+// Set TEST_VENUE_ID + TEST_COURT_ID to choose one; otherwise pickTestCourt() uses
+// Green Field Arena if it exists, else any approved venue of the owner with exactly
+// one active court (e.g. the seeded "Hoops Factory" on a fresh database / in CI).
+let COURT_ID = process.env.TEST_COURT_ID ?? 'cmwv3egwa0004v02dyx1zs983';
+let VENUE_ID = process.env.TEST_VENUE_ID ?? 'cmwv2z8cb0002v02d33wguphs';
 const PLAYER = {
   email: process.env.TEST_PLAYER_EMAIL ?? 'player@test.com',
   password: process.env.TEST_PLAYER_PASSWORD ?? 'test1234',
@@ -124,6 +129,22 @@ const verifyBody = (p) => ({
 
 // ---------- the tests ----------
 
+async function pickTestCourt(owner) {
+  if (process.env.TEST_COURT_ID && process.env.TEST_VENUE_ID) return true;
+  const mine = (await owner('GET', '/venues/mine')).data?.venues ?? [];
+  const activeCourts = (v) => v.courts.filter((c) => c.isActive);
+  const suitable = (v) => v.isApproved && activeCourts(v).length === 1;
+  const venue = mine.find((v) => v.id === VENUE_ID && suitable(v)) ?? mine.find(suitable);
+  if (!check('found an approved venue with exactly one active court', Boolean(venue))) {
+    console.log('  Run "npm run seed:demo" first, or set TEST_VENUE_ID and TEST_COURT_ID.');
+    return false;
+  }
+  VENUE_ID = venue.id;
+  COURT_ID = activeCourts(venue)[0].id;
+  console.log(`  ℹ testing with ${venue.name} / ${activeCourts(venue)[0].name}`);
+  return true;
+}
+
 async function main() {
   const health = await fetch(`${BASE}/health`).catch(() => null);
   if (!health?.ok) {
@@ -142,6 +163,11 @@ async function main() {
   expectStatus(`log in as ${OWNER.email}`, o, 200);
   if (p.status !== 200 || o.status !== 200) {
     console.log('\nCan\'t continue without both logins. Check the passwords (see the top of this file).');
+    process.exitCode = 1;
+    return;
+  }
+
+  if (!(await pickTestCourt(owner))) {
     process.exitCode = 1;
     return;
   }

@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "test": "node --import ./test/setup.js --test --test-reporter=spec \"test/**/*.test.js\"",
     "test:smoke": "node scripts/smoke-test.js",
     "seed:demo": "node scripts/seed-demo.js",
     "create:admin": "node scripts/create-admin.js",
